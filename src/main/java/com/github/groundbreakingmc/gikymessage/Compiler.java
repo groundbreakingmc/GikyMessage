@@ -47,6 +47,7 @@ final class Compiler {
     private static final byte ACTION_FORCE_COLOR = 19;
     private static final byte ACTION_FORCE_STYLE = 20;
     private static final byte ACTION_FORCE_SHADOW = 21;
+    private static final byte ACTION_ATLAS = 22;
 
     /** The actions done on a click, a bit per action code. */
     private static final int CLICK_ACTIONS =
@@ -659,6 +660,8 @@ final class Compiler {
 
         String fontValue = null;
 
+        String atlasValue = null;
+
         String phaseValue = null;
         String transformValue = null;
 
@@ -891,6 +894,8 @@ final class Compiler {
 
                 case ACTION_FONT -> fontValue = value;
 
+                case ACTION_ATLAS -> atlasValue = value;
+
                 case ACTION_HEAD, ACTION_SPRITE, ACTION_LANG -> {
                     selectedContentType = action;
                     selectedContentValue = value;
@@ -933,6 +938,10 @@ final class Compiler {
         // A segment does one thing on a click and shows one kind of content.
         requireOne(given, CLICK_ACTIONS, "has one click action");
         requireOne(given, CONTENT_ACTIONS, "shows one of head, sprite and lang");
+        if (atlasValue != null && selectedContentType != ACTION_SPRITE) {
+            throw new TextFormatException("The atlas action names the atlas of a sprite, and this segment has none",
+                    null);
+        }
 
         final Key font = fontValue == null ? null : parseKey("font", fontValue);
 
@@ -1001,6 +1010,7 @@ final class Compiler {
             }
         } else if (selectedContentType == ACTION_SPRITE) {
             contentToken = Token.Obj.sprite(
+                    atlasValue == null ? null : parseKey("atlas", atlasValue),
                     parseKey("sprite", selectedContentValue),
                     contentStyle
             );
@@ -1765,7 +1775,7 @@ final class Compiler {
     private static final String[] ACTION_NAMES = {
             null, "run", "suggest", "url", "copy", "insert", "show", "head", "sprite", "page",
             "color", "style", "font", "lang", "phase", "if", "unless", "transform",
-            "shadow", "force-color", "force-style", "force-shadow"
+            "shadow", "force-color", "force-style", "force-shadow", "atlas"
     };
 
     private static byte actionType(char[] source, int offset, int length) {

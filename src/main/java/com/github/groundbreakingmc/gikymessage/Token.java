@@ -969,8 +969,9 @@ interface Token {
             return new Obj(ObjectContents.playerHead(profileName), style);
         }
 
-        static Obj sprite(Key sprite, Style style) {
-            return new Obj(ObjectContents.sprite(sprite), style);
+        // Without an atlas, the sprite is taken from the blocks atlas.
+        static Obj sprite(Key atlas, Key sprite, Style style) {
+            return new Obj(atlas == null ? ObjectContents.sprite(sprite) : ObjectContents.sprite(atlas, sprite), style);
         }
 
         private Obj(ObjectContents contents, Style style) {

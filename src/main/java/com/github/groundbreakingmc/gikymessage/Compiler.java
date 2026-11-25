@@ -655,6 +655,7 @@ final class Compiler {
         boolean showDynamic = false;
 
         String insertionValue = null;
+        boolean insertionDynamic = false;
 
         String fontValue = null;
 
@@ -753,6 +754,7 @@ final class Compiler {
                             ACTION_SUGGEST,
                             ACTION_URL,
                             ACTION_COPY,
+                            ACTION_INSERT,
                             ACTION_SHOW,
                             ACTION_HEAD, ACTION_COLOR, ACTION_STYLE, ACTION_SHADOW, ACTION_FORCE_COLOR,
                             ACTION_FORCE_STYLE, ACTION_FORCE_SHADOW, ACTION_LANG,
@@ -843,11 +845,6 @@ final class Compiler {
                 dynamic = dynamicValue;
             }
 
-            // A shift-click inserts its text as it is written.
-            if (action == ACTION_INSERT && value.indexOf('{') >= 0 && value.indexOf('}', value.indexOf('{')) > 0) {
-                throw new TextFormatException("The insert action reads no placeholders: " + value, null);
-            }
-
             switch (action) {
                 case ACTION_RUN, ACTION_SUGGEST, ACTION_URL, ACTION_COPY -> {
                     selectedClickType = switch (action) {
@@ -865,7 +862,10 @@ final class Compiler {
                     showDynamic = dynamic;
                 }
 
-                case ACTION_INSERT -> insertionValue = value;
+                case ACTION_INSERT -> {
+                    insertionValue = value;
+                    insertionDynamic = dynamic;
+                }
 
                 case ACTION_PHASE -> phaseValue = value;
 
@@ -961,7 +961,7 @@ final class Compiler {
                 ownLook ? 0 : decorations,
                 staticClick,
                 staticHover,
-                insertionValue,
+                insertionDynamic ? null : insertionValue,
                 font
         );
 
@@ -1041,16 +1041,19 @@ final class Compiler {
                 placeholders);
 
         final Token segment;
-        if (!clickDynamic && !showDynamic) {
+        if (!clickDynamic && !showDynamic && !insertionDynamic) {
             segment = contentToken;
         } else {
             final DynamicValue click = clickDynamic ? parseDynamicValue(clickValue, placeholders) : null;
+            final DynamicValue insertion = insertionDynamic ? parseDynamicValue(insertionValue, placeholders) : null;
             segment = new Token.EventContent(
                     contentToken,
                     clickDynamic ? clickType : Token.EventContent.NONE,
                     clickDynamic ? click.staticParts : Token.NO_PARTS,
                     clickDynamic ? click.placeholderIndices : Token.NO_PH,
-                    showDynamic ? compileToken(showText, placeholders) : null
+                    showDynamic ? compileToken(showText, placeholders) : null,
+                    insertionDynamic ? insertion.staticParts : null,
+                    insertionDynamic ? insertion.placeholderIndices : null
             );
         }
 

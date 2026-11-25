@@ -45,10 +45,11 @@ class SegmentTextActionTest extends TextTestBase {
     }
 
     @Test
-    void insertTakesTheTextAsItIs() {
+    void insertTakesTheTextAndItsPlaceholders() {
         assertEquals("120 64 -35", Text.of("[&f120 64 -35](insert)").render().insertion());
-        assertThrows(TextFormatException.class, () -> Text.of("[{coords}](insert)"));
-        assertThrows(TextFormatException.class, () -> Text.of("[x](insert:{coords})"));
+        final TestValues coords = values(Map.of("coords", "1 2 3"));
+        assertEquals("1 2 3", bound("[{coords}](insert)").render(coords).insertion());
+        assertEquals("/tp 1 2 3", bound("[x](insert:/tp {coords}, run:/a)").render(coords).insertion());
     }
 
     @Test

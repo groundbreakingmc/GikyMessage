@@ -283,13 +283,19 @@ interface Token {
         private final int[] clickPlaceholders;
         // The tooltip, or null to keep the content's own.
         private final Token hover;
+        // The text a shift-click inserts, or null placeholders to keep the content's own.
+        private final String[] insertionParts;
+        private final int[] insertionPlaceholders;
 
-        EventContent(Token content, byte clickType, String[] clickParts, int[] clickPlaceholders, Token hover) {
+        EventContent(Token content, byte clickType, String[] clickParts, int[] clickPlaceholders, Token hover,
+                     String[] insertionParts, int[] insertionPlaceholders) {
             this.content = content;
             this.clickType = clickType;
             this.clickParts = clickParts;
             this.clickPlaceholders = clickPlaceholders;
             this.hover = hover;
+            this.insertionParts = insertionParts;
+            this.insertionPlaceholders = insertionPlaceholders;
         }
 
         @Override
@@ -304,8 +310,10 @@ interface Token {
                 click = dynamicClick(this.clickType, value, click);
             }
             if (this.hover != null) hover = HoverEvent.showText(this.hover.render(placeholders, numbers));
+            final String insertion = this.insertionPlaceholders == null ? baseStyle.insertion()
+                    : buildText(this.insertionParts, this.insertionPlaceholders, placeholders, numbers);
 
-            final Style style = withEvents(baseStyle, click, hover);
+            final Style style = withEvents(baseStyle, click, hover, insertion);
             return style == baseStyle ? component : component.style(style);
         }
 
@@ -1098,9 +1106,13 @@ interface Token {
     private static Style withEvents(
             Style baseStyle,
             ClickEvent<?> clickEvent,
-            HoverEvent<?> hoverEvent
+            HoverEvent<?> hoverEvent,
+            String insertion
     ) {
         Style style = baseStyle;
+        if (!Objects.equals(style.insertion(), insertion)) {
+            style = style.insertion(insertion);
+        }
         if (!Objects.equals(style.clickEvent(), clickEvent)) {
             style = style.clickEvent(clickEvent);
         }

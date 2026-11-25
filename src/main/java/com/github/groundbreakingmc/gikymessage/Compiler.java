@@ -53,6 +53,12 @@ final class Compiler {
             1 << ACTION_RUN | 1 << ACTION_SUGGEST | 1 << ACTION_URL | 1 << ACTION_COPY | 1 << ACTION_PAGE;
     /** The actions that show something in place of the text, a bit per action code. */
     private static final int CONTENT_ACTIONS = 1 << ACTION_HEAD | 1 << ACTION_SPRITE | 1 << ACTION_LANG;
+    /**
+     * The actions that may go without a value, a bit per action code: they take the text of
+     * their segment, and if takes its placeholders.
+     */
+    private static final int TEXT_ACTIONS = 1 << ACTION_RUN | 1 << ACTION_SUGGEST | 1 << ACTION_URL
+            | 1 << ACTION_COPY | 1 << ACTION_INSERT | 1 << ACTION_HEAD | 1 << ACTION_IF;
 
     /** What a segment hidden while compiling is replaced with; it renders nothing. */
     private static final Token EMPTY_SEGMENT = new Token.Constant(Component.empty());
@@ -439,7 +445,7 @@ final class Compiler {
                         frame.children, frame.childCount,
                         src, actStart, actEnd, placeholders,
                         inhDeco, inhColor, inhShadow,
-                        frame.pipe ? frame.contentStart : -1, contentEnd);
+                        frame.contentStart, contentEnd, frame.pipe);
 
                 if (depth == 0) {
                     // A group that opens the template must not become the root: everything
@@ -550,8 +556,9 @@ final class Compiler {
             short inheritedDecorations,
             TextColor inheritedColor,
             ShadowColor inheritedShadow,
-            int branchStart,
-            int branchEnd
+            int contentStart,
+            int contentEnd,
+            boolean pipe
     ) {
         final StringBuilder scratch = SCRATCH_BUFFER.get();
         try {
@@ -559,7 +566,7 @@ final class Compiler {
                     innerText, decorations, color, shadow, children, childCount,
                     source, actionStart, actionEnd, placeholders,
                     inheritedDecorations, inheritedColor, inheritedShadow,
-                    branchStart, branchEnd, false, scratch
+                    contentStart, contentEnd, pipe, false, scratch
             );
         } finally {
             releaseScratch(scratch);
@@ -580,10 +587,11 @@ final class Compiler {
             short inheritedDecorations,
             TextColor inheritedColor,
             ShadowColor inheritedShadow,
-            // The content of a group that contains a |, or -1; it is split into branches when
-            // the group has conditions.
-            int branchStart,
-            int branchEnd,
+            // Where the content of the segment is in the source, and whether it holds a | of its
+            // own; such content is split into branches when the segment has conditions.
+            int contentStart,
+            int contentEnd,
+            boolean pipe,
             // Whether this builds one branch of a choice, which decides about it instead.
             boolean branch,
             StringBuilder scratch
@@ -655,6 +663,8 @@ final class Compiler {
 
         String ifValue = null;
         boolean ifDynamic = false;
+        // The condition of if without a value, which is not read from text.
+        Token.Condition ifCondition = null;
 
         String unlessValue = null;
         boolean unlessDynamic = false;
@@ -696,115 +706,147 @@ final class Compiler {
             }
             final String name = ACTION_NAMES[action];
 
-            if (position >= actionEnd || source[position] == ',') {
+            final boolean valueless = position >= actionEnd || source[position] == ',';
+            if (valueless && (TEXT_ACTIONS & 1 << action) == 0) {
                 throw new TextFormatException("The " + name + " action needs a value, as in " + name + ":…", null);
             }
 
             final boolean condition = action == ACTION_IF || action == ACTION_UNLESS;
-            if ((given & 1 << action) != 0 && !(condition && (branchStart >= 0 || branch))) {
+            if ((given & 1 << action) != 0 && !(condition && (pipe || branch))) {
                 throw new TextFormatException("The " + name + " action is given twice"
                         + (condition ? "; join the conditions with && or ||" : ""), null);
             }
             given |= 1 << action;
 
-            position++;
-
-            while (position < actionEnd && source[position] == ' ') {
-                position++;
+            // if alone shows the segment while every placeholder in it has text. In a group with
+            // branches that is the placeholders of the branch it decides about, known later.
+            if (valueless && action == ACTION_IF) {
+                if (pipe) {
+                    if (branchConditions == null) branchConditions = new ArrayList<>(2);
+                    branchConditions.add(new PendingCondition(null, true, false));
+                } else if (!branch) {
+                    ifCondition = placeholdersPresent(plainText(source, contentStart, contentEnd), placeholders);
+                }
+                continue;
             }
 
-            final boolean detectDynamic = switch (action) {
-                case ACTION_RUN,
-                        ACTION_SUGGEST,
-                        ACTION_URL,
-                        ACTION_COPY,
-                        ACTION_SHOW,
-                        ACTION_HEAD, ACTION_COLOR, ACTION_STYLE, ACTION_SHADOW, ACTION_FORCE_COLOR,
-                        ACTION_FORCE_STYLE, ACTION_FORCE_SHADOW, ACTION_LANG,
-                        ACTION_IF, ACTION_UNLESS -> true;
+            final String value;
+            final boolean dynamic;
 
-                default -> false;
-            };
-
-            final boolean quoted;
-
-            int valueStart = -1;
-            int valueEnd = -1;
-
-            boolean dynamic = false;
-
-            if (position < actionEnd && (source[position] == '"' || source[position] == '\'')) {
-                quoted = true;
-
-                final char quote = source[position];
-                position++;
-
-                scratch.setLength(0);
-
-                while (position < actionEnd) {
-                    final char character = source[position++];
-
-                    if (character == quote) {
-                        break;
-                    }
-
-                    // Only quotes and backslashes are escaped here; \n, \[ and the rest are kept
-                    // for the value, so they work as they do without quotes.
-                    if (character == '\\' && position < actionEnd
-                            && (source[position] == '"' || source[position] == '\'' || source[position] == '\\')) {
-                        scratch.append(source[position++]);
-                        continue;
-                    }
-
-                    if (detectDynamic && character == '{') {
-                        dynamic = true;
-                    }
-
-                    scratch.append(character);
+            if (valueless) {
+                // Any other action alone takes the text of the segment as a player reads it.
+                value = plainText(source, contentStart, contentEnd);
+                dynamic = value.indexOf('{') >= 0;
+                if (value.isEmpty()) {
+                    throw new TextFormatException("The " + name + " action takes the text of its segment, "
+                            + "and this one has none", null);
                 }
+            } else {
+                position++;
 
                 while (position < actionEnd && source[position] == ' ') {
                     position++;
                 }
 
-                if (position < actionEnd && source[position] != ',') {
-                    throw new TextFormatException("Text after the closing quote of the " + name + " action", null);
-                }
-            } else {
-                quoted = false;
-                valueStart = position;
+                final boolean detectDynamic = switch (action) {
+                    case ACTION_RUN,
+                            ACTION_SUGGEST,
+                            ACTION_URL,
+                            ACTION_COPY,
+                            ACTION_SHOW,
+                            ACTION_HEAD, ACTION_COLOR, ACTION_STYLE, ACTION_SHADOW, ACTION_FORCE_COLOR,
+                            ACTION_FORCE_STYLE, ACTION_FORCE_SHADOW, ACTION_LANG,
+                            ACTION_IF, ACTION_UNLESS -> true;
 
-                while (position < actionEnd && source[position] != ',') {
-                    //noinspection IfStatementMissingBreakInLoop
-                    if (detectDynamic && source[position] == '{') {
-                        dynamic = true;
-                    }
+                    default -> false;
+                };
 
+                final boolean quoted;
+
+                int valueStart = -1;
+                int valueEnd = -1;
+
+                boolean dynamicValue = false;
+
+                if (position < actionEnd && (source[position] == '"' || source[position] == '\'')) {
+                    quoted = true;
+
+                    final char quote = source[position];
                     position++;
-                }
 
-                valueEnd = position;
+                    scratch.setLength(0);
 
-                // Spaces that end a suggestion are kept, so the player can type on after them.
-                if (action != ACTION_SUGGEST) {
-                    while (valueEnd > valueStart && source[valueEnd - 1] == ' ') {
-                        valueEnd--;
+                    while (position < actionEnd) {
+                        final char character = source[position++];
+
+                        if (character == quote) {
+                            break;
+                        }
+
+                        // Only quotes and backslashes are escaped here; \n, \[ and the rest are kept
+                        // for the value, so they work as they do without quotes.
+                        if (character == '\\' && position < actionEnd
+                                && (source[position] == '"' || source[position] == '\'' || source[position] == '\\')) {
+                            scratch.append(source[position++]);
+                            continue;
+                        }
+
+                        if (detectDynamic && character == '{') {
+                            dynamicValue = true;
+                        }
+
+                        scratch.append(character);
+                    }
+
+                    while (position < actionEnd && source[position] == ' ') {
+                        position++;
+                    }
+
+                    if (position < actionEnd && source[position] != ',') {
+                        throw new TextFormatException("Text after the closing quote of the " + name + " action", null);
+                    }
+                } else {
+                    quoted = false;
+                    valueStart = position;
+
+                    while (position < actionEnd && source[position] != ',') {
+                        //noinspection IfStatementMissingBreakInLoop
+                        if (detectDynamic && source[position] == '{') {
+                            dynamicValue = true;
+                        }
+
+                        position++;
+                    }
+
+                    valueEnd = position;
+
+                    // Spaces that end a suggestion are kept, so the player can type on after them.
+                    if (action != ACTION_SUGGEST) {
+                        while (valueEnd > valueStart && source[valueEnd - 1] == ' ') {
+                            valueEnd--;
+                        }
                     }
                 }
+
+                if (quoted ? scratch.isEmpty() : valueStart == valueEnd) {
+                    throw new TextFormatException("The " + name + " action has an empty value", null);
+                }
+
+                if (action == ACTION_PAGE) {
+                    final CharSequence page = quoted ? scratch : CharBuffer.wrap(source, valueStart, valueEnd - valueStart);
+                    pageValue = parseIntOrMinusOne(page);
+                    if (pageValue == -1) throw new TextFormatException("Invalid page: " + page, null);
+                    continue;
+                }
+
+                value = quoted ? scratch.toString() : new String(source, valueStart, valueEnd - valueStart);
+                dynamic = dynamicValue;
             }
 
-            if (quoted ? scratch.isEmpty() : valueStart == valueEnd) {
-                throw new TextFormatException("The " + name + " action has an empty value", null);
+            // A shift-click inserts its text as it is written.
+            if (action == ACTION_INSERT && value.indexOf('{') >= 0 && value.indexOf('}', value.indexOf('{')) > 0) {
+                throw new TextFormatException("The insert action reads no placeholders: " + value, null);
             }
-
-            if (action == ACTION_PAGE) {
-                final CharSequence page = quoted ? scratch : CharBuffer.wrap(source, valueStart, valueEnd - valueStart);
-                pageValue = parseIntOrMinusOne(page);
-                if (pageValue == -1) throw new TextFormatException("Invalid page: " + page, null);
-                continue;
-            }
-
-            final String value = quoted ? scratch.toString() : new String(source, valueStart, valueEnd - valueStart);
 
             switch (action) {
                 case ACTION_RUN, ACTION_SUGGEST, ACTION_URL, ACTION_COPY -> {
@@ -832,7 +874,7 @@ final class Compiler {
                 case ACTION_IF -> {
                     ifValue = value;
                     ifDynamic = dynamic;
-                    if (branchStart >= 0) {
+                    if (pipe) {
                         if (branchConditions == null) branchConditions = new ArrayList<>(2);
                         branchConditions.add(new PendingCondition(value, dynamic, false));
                     }
@@ -841,7 +883,7 @@ final class Compiler {
                 case ACTION_UNLESS -> {
                     unlessValue = value;
                     unlessDynamic = dynamic;
-                    if (branchStart >= 0) {
+                    if (pipe) {
                         if (branchConditions == null) branchConditions = new ArrayList<>(2);
                         branchConditions.add(new PendingCondition(value, dynamic, true));
                     }
@@ -1019,10 +1061,10 @@ final class Compiler {
         if (branchConditions != null) {
             return choice(groupDecorations, groupColor, groupShadow, source, actionStart, actionEnd,
                     placeholders, inheritedDecorations, inheritedColor, inheritedShadow,
-                    branchStart, branchEnd, branchConditions, scratch);
+                    contentStart, contentEnd, branchConditions, scratch);
         }
         final Token.Condition condition = Token.Condition.both(
-                condition(ifValue, ifDynamic, false, placeholders),
+                ifCondition != null ? ifCondition : condition(ifValue, ifDynamic, false, placeholders),
                 condition(unlessValue, unlessDynamic, true, placeholders));
         if (condition == null) return segment;
         if (condition.isStatic()) return condition.holds(null, null) ? segment : EMPTY_SEGMENT;
@@ -1040,22 +1082,25 @@ final class Compiler {
     private static Token choice(short decorations, TextColor color, ShadowColor shadow, char[] source,
                                 int actionStart, int actionEnd, PlaceholderTable placeholders,
                                 short inheritedDecorations, TextColor inheritedColor, ShadowColor inheritedShadow,
-                                int branchStart, int branchEnd, List<PendingCondition> pending,
+                                int contentStart, int contentEnd, List<PendingCondition> pending,
                                 StringBuilder scratch) {
-        final List<String> contents = splitBranches(source, branchStart, branchEnd);
-        if (contents.size() != pending.size() && contents.size() != pending.size() + 1) {
+        // The start and the end of each branch in the source, one after another.
+        final int[] bounds = splitBranches(source, contentStart, contentEnd);
+        final int used = bounds.length / 2;
+        if (used != pending.size() && used != pending.size() + 1) {
             throw new TextFormatException("A segment with " + pending.size() + " conditions takes "
                     + pending.size() + " or " + (pending.size() + 1) + " branches, and this one has "
-                    + contents.size() + "; write \\| for a | that is text", null);
+                    + used + "; write \\| for a | that is text", null);
         }
-        final int used = contents.size();
         final Token[] built = new Token[used];
         for (int index = 0; index < used; index++) {
+            final int start = bounds[index * 2];
+            final int end = bounds[index * 2 + 1];
             built[index] = buildBracketToken0(
-                    compileToken(contents.get(index), placeholders, decorations, color, shadow),
+                    compileToken(new String(source, start, end - start), placeholders, decorations, color, shadow),
                     decorations, color, shadow, NO_CHILDREN, 0, source, actionStart, actionEnd,
                     placeholders, inheritedDecorations, inheritedColor, inheritedShadow,
-                    -1, -1, true, scratch);
+                    start, end, false, true, scratch);
         }
         final List<Token.Condition> conditions = new ArrayList<>(used);
         final List<Token> branches = new ArrayList<>(used);
@@ -1066,7 +1111,9 @@ final class Compiler {
                 break;
             }
             final PendingCondition next = pending.get(index);
-            final Token.Condition condition = condition(next.value, next.dynamic, next.negated, placeholders);
+            final Token.Condition condition = next.value == null
+                    ? placeholdersPresent(plainText(source, bounds[index * 2], bounds[index * 2 + 1]), placeholders)
+                    : condition(next.value, next.dynamic, next.negated, placeholders);
             if (condition.isStatic()) {
                 if (!condition.holds(null, null)) continue;
                 fallback = built[index];
@@ -1079,10 +1126,12 @@ final class Compiler {
         return new Token.Choice(conditions.toArray(new Token.Condition[0]), branches.toArray(new Token[0]), fallback);
     }
 
-    // The source of each branch: the content split at every | outside nested groups, their
-    // actions and placeholders. Escapes are kept, so each branch is compiled as written.
-    private static List<String> splitBranches(char[] source, int start, int end) {
-        final List<String> branches = new ArrayList<>(3);
+    // The start and the end of each branch: the content split at every | outside nested
+    // segments, their actions and placeholders. Escapes are kept, so each branch is compiled as
+    // written.
+    private static int[] splitBranches(char[] source, int start, int end) {
+        int[] bounds = new int[6];
+        int count = 0;
         final boolean[] segments = segmentBrackets(source, start, end);
         int depth = 0;
         int branchStart = start;
@@ -1098,15 +1147,104 @@ final class Compiler {
                 depth--;
                 index = findClosingParen(source, index + 1);
             } else if (character == '|' && depth == 0) {
-                branches.add(new String(source, branchStart, index - branchStart));
+                if (count + 2 > bounds.length) bounds = Arrays.copyOf(bounds, bounds.length << 1);
+                bounds[count++] = branchStart;
+                bounds[count++] = index;
                 branchStart = index + 1;
             }
         }
-        branches.add(new String(source, branchStart, end - branchStart));
-        return branches;
+        if (count + 2 > bounds.length) bounds = Arrays.copyOf(bounds, bounds.length + 2);
+        bounds[count++] = branchStart;
+        bounds[count++] = end;
+        return Arrays.copyOf(bounds, count);
     }
 
-    // An if or unless of a group with branches, compiled once the branches are built.
+    // Holds while every placeholder in the text has text; the text must have one.
+    private static Token.Condition placeholdersPresent(String text, PlaceholderTable placeholders) {
+        final int[] indices = parseDynamicValue(text, placeholders).placeholderIndices;
+        if (indices.length == 0) {
+            throw new TextFormatException("The if action without a value checks the placeholders of its "
+                    + "segment, and this one has none: " + text, null);
+        }
+        Token.Condition result = null;
+        for (final int index : indices) {
+            result = Token.Condition.both(result, new Token.Presence(Token.NO_PARTS, new int[]{index}, false));
+        }
+        return result;
+    }
+
+    /**
+     * The text of a segment as a player reads it: codes and the brackets and actions of nested
+     * segments are left out and escapes are resolved, while placeholders stay as written.
+     */
+    private static String plainText(char[] src, int start, int end) {
+        final boolean[] segments = segmentBrackets(src, start, end);
+        final StringBuilder text = new StringBuilder(end - start);
+        boolean noMorePlaceholders = false;
+        for (int index = start; index < end; index++) {
+            final char character = src[index];
+            if (character == '\\' && index + 1 < end) {
+                final char escaped = src[index + 1];
+                switch (escaped) {
+                    case 'n' -> text.append('\n');
+                    case '[', ']', '{', '}', '\\', '|', '&', '#', '$' -> text.append(escaped);
+                    default -> {
+                        text.append(character);
+                        continue;
+                    }
+                }
+                index++;
+                continue;
+            }
+            if (character == '{' && !noMorePlaceholders) {
+                int close = index + 1;
+                while (close < end && src[close] != '}') close++;
+                if (close < end) {
+                    text.append(src, index, close + 1 - index);
+                    index = close;
+                    continue;
+                }
+                noMorePlaceholders = true;
+            }
+            if (segments[index - start]) {
+                if (character == ']') index = findClosingParen(src, index + 1);
+                continue;
+            }
+            final int code = codeLength(src, index);
+            if (code > 0) {
+                index += code - 1;
+                continue;
+            }
+            text.append(character);
+        }
+        return text.toString();
+    }
+
+    // The length of the color, decoration or shadow code at index, or 0 for text, read as the
+    // compiler reads codes.
+    private static int codeLength(char[] src, int index) {
+        final char character = src[index];
+        if (character == '#') return StyleUtils.parseHex(src, index + 1) != -1 ? 7 : 0;
+        if (index + 1 >= src.length) return 0;
+        final char next = src[index + 1];
+        if (character == '&') {
+            if (next == '#') return StyleUtils.parseHex(src, index + 2) != -1 ? 8 : 0;
+            if (StyleUtils.fromLegacyCode(next) != null) return 2;
+            return switch (Character.toLowerCase(next)) {
+                case 'l', 'o', 'n', 'm', 'k', 'r' -> 2;
+                default -> 0;
+            };
+        }
+        if (character == '$') {
+            final int digits = next == '#' ? index + 2 : index + 1;
+            if (StyleUtils.parseHex(src, digits) == -1) return 0;
+            return digits - index + (StyleUtils.parseAlpha(src, digits + 6) == -1 ? 6 : 9);
+        }
+        return 0;
+    }
+
+    // An if or unless of a group with branches, compiled once the branches are built. An if
+    // without a value has none here and checks the placeholders of its branch.
     private record PendingCondition(String value, boolean dynamic, boolean negated) {
     }
 

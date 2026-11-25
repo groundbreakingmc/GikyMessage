@@ -48,6 +48,12 @@ final class Compiler {
     private static final byte ACTION_FORCE_STYLE = 20;
     private static final byte ACTION_FORCE_SHADOW = 21;
 
+    /** The actions done on a click, a bit per action code. */
+    private static final int CLICK_ACTIONS =
+            1 << ACTION_RUN | 1 << ACTION_SUGGEST | 1 << ACTION_URL | 1 << ACTION_COPY | 1 << ACTION_PAGE;
+    /** The actions that show something in place of the text, a bit per action code. */
+    private static final int CONTENT_ACTIONS = 1 << ACTION_HEAD | 1 << ACTION_SPRITE | 1 << ACTION_LANG;
+
     /** What a segment hidden while compiling is replaced with; it renders nothing. */
     private static final Token EMPTY_SEGMENT = new Token.Constant(Component.empty());
     /** Children of a branch, whose content is one compiled token. */
@@ -639,22 +645,14 @@ final class Compiler {
         }
 
         byte selectedClickType = -1;
-        int selectedClickPriority = Integer.MAX_VALUE;
-        boolean selectedClickDynamic = false;
-
         String selectedClickValue = null;
-        int selectedClickValueStart = -1;
-        int selectedClickValueEnd = -1;
+        boolean selectedClickDynamic = false;
 
         int pageValue = -1;
 
         byte selectedContentType = ACTION_UNKNOWN;
-        int selectedContentPriority = Integer.MAX_VALUE;
-        boolean selectedContentDynamic = false;
-
         String selectedContentValue = null;
-        int selectedContentValueStart = -1;
-        int selectedContentValueEnd = -1;
+        boolean selectedContentDynamic = false;
 
         String styleValue = null;
         boolean styleDynamic = false;
@@ -674,24 +672,12 @@ final class Compiler {
         String forceShadowValue = null;
         boolean forceShadowDynamic = false;
 
-        boolean hasShow = false;
+        String showText = null;
         boolean showDynamic = false;
 
-        String showText = null;
-        int showTextStart = -1;
-        int showTextEnd = -1;
-
-        boolean hasInsertion = false;
-
         String insertionValue = null;
-        int insertionValueStart = -1;
-        int insertionValueEnd = -1;
-
-        boolean hasFont = false;
 
         String fontValue = null;
-        int fontValueStart = -1;
-        int fontValueEnd = -1;
 
         String phaseValue = null;
         String transformValue = null;
@@ -705,16 +691,14 @@ final class Compiler {
         // In a group with branches, every if and unless in written order; created only then.
         List<PendingCondition> branchConditions = null;
 
+        // Every action given so far, a bit per action code. Each is given once, except the
+        // conditions of a group with branches: there the n-th one decides about the n-th branch.
+        int given = 0;
+
         int position = actionStart;
 
         while (position < actionEnd) {
-            while (position < actionEnd) {
-                final char character = source[position];
-
-                if (character != ' ' && character != ',') {
-                    break;
-                }
-
+            while (position < actionEnd && (source[position] == ' ' || source[position] == ',')) {
                 position++;
             }
 
@@ -724,71 +708,39 @@ final class Compiler {
 
             int keyOffset = position;
 
-            while (position < actionEnd && source[position] != ':') {
+            while (position < actionEnd && source[position] != ':' && source[position] != ',') {
                 position++;
             }
 
-            if (position >= actionEnd) {
-                break;
-            }
-
             int keyEnd = position;
-
-            while (keyOffset < keyEnd && source[keyOffset] == ' ') {
-                keyOffset++;
-            }
 
             while (keyEnd > keyOffset && source[keyEnd - 1] == ' ') {
                 keyEnd--;
             }
 
-            final int keyLength = keyEnd - keyOffset;
-            final byte action = actionType(
-                    source,
-                    keyOffset,
-                    keyLength
-            );
+            final byte action = actionType(source, keyOffset, keyEnd - keyOffset);
+            if (action == ACTION_UNKNOWN) {
+                throw new TextFormatException("Unknown action: " + new String(source, keyOffset, keyEnd - keyOffset),
+                        null);
+            }
+            final String name = ACTION_NAMES[action];
+
+            if (position >= actionEnd || source[position] == ',') {
+                throw new TextFormatException("The " + name + " action needs a value, as in " + name + ":…", null);
+            }
+
+            final boolean condition = action == ACTION_IF || action == ACTION_UNLESS;
+            if ((given & 1 << action) != 0 && !(condition && (branchStart >= 0 || branch))) {
+                throw new TextFormatException("The " + name + " action is given twice"
+                        + (condition ? "; join the conditions with && or ||" : ""), null);
+            }
+            given |= 1 << action;
 
             position++;
 
             while (position < actionEnd && source[position] == ' ') {
                 position++;
             }
-
-            if (position >= actionEnd) {
-                break;
-            }
-
-            final boolean captureValue = switch (action) {
-                case ACTION_RUN, ACTION_HEAD, ACTION_SHOW, ACTION_INSERT, ACTION_FONT,
-                        ACTION_PHASE, ACTION_IF, ACTION_UNLESS, ACTION_TRANSFORM -> true;
-
-                case ACTION_COLOR -> colorValue == null;
-
-                case ACTION_STYLE -> styleValue == null;
-
-                case ACTION_SHADOW -> shadowValue == null;
-
-                case ACTION_FORCE_COLOR -> forceColorValue == null;
-
-                case ACTION_FORCE_STYLE -> forceStyleValue == null;
-
-                case ACTION_FORCE_SHADOW -> forceShadowValue == null;
-
-                case ACTION_SUGGEST -> selectedClickPriority >= 1;
-
-                case ACTION_URL -> selectedClickPriority >= 2;
-
-                case ACTION_COPY -> selectedClickPriority >= 3;
-
-                case ACTION_PAGE -> selectedClickPriority >= 4;
-
-                case ACTION_SPRITE -> selectedContentPriority >= 1;
-
-                case ACTION_LANG -> selectedContentPriority >= 2;
-
-                default -> false;
-            };
 
             final boolean detectDynamic = switch (action) {
                 case ACTION_RUN,
@@ -810,17 +762,13 @@ final class Compiler {
 
             boolean dynamic = false;
 
-            final char firstCharacter = source[position];
-
-            if (firstCharacter == '"' || firstCharacter == '\'') {
+            if (position < actionEnd && (source[position] == '"' || source[position] == '\'')) {
                 quoted = true;
 
-                final char quote = firstCharacter;
+                final char quote = source[position];
                 position++;
 
-                if (captureValue) {
-                    scratch.setLength(0);
-                }
+                scratch.setLength(0);
 
                 while (position < actionEnd) {
                     final char character = source[position++];
@@ -833,26 +781,23 @@ final class Compiler {
                     // for the value, so they work as they do without quotes.
                     if (character == '\\' && position < actionEnd
                             && (source[position] == '"' || source[position] == '\'' || source[position] == '\\')) {
-                        final char escapedCharacter = source[position++];
-
-                        if (captureValue) {
-                            scratch.append(escapedCharacter);
-                        }
-
+                        scratch.append(source[position++]);
                         continue;
                     }
 
-                    if (captureValue) {
-                        if (detectDynamic && character == '{') {
-                            dynamic = true;
-                        }
-
-                        scratch.append(character);
+                    if (detectDynamic && character == '{') {
+                        dynamic = true;
                     }
+
+                    scratch.append(character);
                 }
 
-                while (position < actionEnd && source[position] != ',') {
+                while (position < actionEnd && source[position] == ' ') {
                     position++;
+                }
+
+                if (position < actionEnd && source[position] != ',') {
+                    throw new TextFormatException("Text after the closing quote of the " + name + " action", null);
                 }
             } else {
                 quoted = false;
@@ -860,9 +805,7 @@ final class Compiler {
 
                 while (position < actionEnd && source[position] != ',') {
                     //noinspection IfStatementMissingBreakInLoop
-                    if (captureValue
-                            && detectDynamic
-                            && source[position] == '{') {
+                    if (detectDynamic && source[position] == '{') {
                         dynamic = true;
                     }
 
@@ -871,318 +814,114 @@ final class Compiler {
 
                 valueEnd = position;
 
-                if (captureValue) {
-                    while (valueStart < valueEnd
-                            && source[valueStart] == ' ') {
-                        valueStart++;
-                    }
-
-                    if (action != ACTION_SUGGEST) {
-                        while (valueEnd > valueStart
-                                && source[valueEnd - 1] == ' ') {
-                            valueEnd--;
-                        }
+                // Spaces that end a suggestion are kept, so the player can type on after them.
+                if (action != ACTION_SUGGEST) {
+                    while (valueEnd > valueStart && source[valueEnd - 1] == ' ') {
+                        valueEnd--;
                     }
                 }
             }
 
-            if (!captureValue) {
+            if (quoted ? scratch.isEmpty() : valueStart == valueEnd) {
+                throw new TextFormatException("The " + name + " action has an empty value", null);
+            }
+
+            if (action == ACTION_PAGE) {
+                final CharSequence page = quoted ? scratch : CharBuffer.wrap(source, valueStart, valueEnd - valueStart);
+                pageValue = parseIntOrMinusOne(page);
+                if (pageValue == -1) throw new TextFormatException("Invalid page: " + page, null);
                 continue;
             }
 
-            final String quotedValue =
-                    quoted && action != ACTION_PAGE
-                            ? scratch.toString()
-                            : null;
+            final String value = quoted ? scratch.toString() : new String(source, valueStart, valueEnd - valueStart);
 
             switch (action) {
-                case ACTION_RUN -> {
-                    selectedClickPriority = 0;
-                    selectedClickType = Token.EventContent.RUN;
+                case ACTION_RUN, ACTION_SUGGEST, ACTION_URL, ACTION_COPY -> {
+                    selectedClickType = switch (action) {
+                        case ACTION_RUN -> Token.EventContent.RUN;
+                        case ACTION_SUGGEST -> Token.EventContent.SUGGEST;
+                        case ACTION_URL -> Token.EventContent.URL;
+                        default -> Token.EventContent.COPY;
+                    };
+                    selectedClickValue = value;
                     selectedClickDynamic = dynamic;
-
-                    pageValue = -1;
-
-                    if (quoted) {
-                        selectedClickValue = quotedValue;
-                        selectedClickValueStart = -1;
-                        selectedClickValueEnd = -1;
-                    } else {
-                        selectedClickValue = null;
-                        selectedClickValueStart = valueStart;
-                        selectedClickValueEnd = valueEnd;
-                    }
-                }
-
-                case ACTION_SUGGEST -> {
-                    selectedClickPriority = 1;
-                    selectedClickType = Token.EventContent.SUGGEST;
-                    selectedClickDynamic = dynamic;
-
-                    pageValue = -1;
-
-                    if (quoted) {
-                        selectedClickValue = quotedValue;
-                        selectedClickValueStart = -1;
-                        selectedClickValueEnd = -1;
-                    } else {
-                        selectedClickValue = null;
-                        selectedClickValueStart = valueStart;
-                        selectedClickValueEnd = valueEnd;
-                    }
-                }
-
-                case ACTION_URL -> {
-                    selectedClickPriority = 2;
-                    selectedClickType = Token.EventContent.URL;
-                    selectedClickDynamic = dynamic;
-
-                    pageValue = -1;
-
-                    if (quoted) {
-                        selectedClickValue = quotedValue;
-                        selectedClickValueStart = -1;
-                        selectedClickValueEnd = -1;
-                    } else {
-                        selectedClickValue = null;
-                        selectedClickValueStart = valueStart;
-                        selectedClickValueEnd = valueEnd;
-                    }
-                }
-
-                case ACTION_COPY -> {
-                    selectedClickPriority = 3;
-                    selectedClickType = Token.EventContent.COPY;
-                    selectedClickDynamic = dynamic;
-
-                    pageValue = -1;
-
-                    if (quoted) {
-                        selectedClickValue = quotedValue;
-                        selectedClickValueStart = -1;
-                        selectedClickValueEnd = -1;
-                    } else {
-                        selectedClickValue = null;
-                        selectedClickValueStart = valueStart;
-                        selectedClickValueEnd = valueEnd;
-                    }
-                }
-
-                case ACTION_PAGE -> {
-                    selectedClickPriority = 4;
-                    selectedClickType = -1;
-                    selectedClickDynamic = false;
-
-                    selectedClickValue = null;
-                    selectedClickValueStart = -1;
-                    selectedClickValueEnd = -1;
-
-                    pageValue = parseIntOrMinusOne(quoted
-                            ? scratch
-                            : CharBuffer.wrap(source, valueStart, valueEnd - valueStart));
                 }
 
                 case ACTION_SHOW -> {
-                    hasShow = true;
+                    showText = value;
                     showDynamic = dynamic;
-
-                    if (quoted) {
-                        showText = quotedValue;
-                        showTextStart = -1;
-                        showTextEnd = -1;
-                    } else {
-                        showText = null;
-                        showTextStart = valueStart;
-                        showTextEnd = valueEnd;
-                    }
                 }
 
-                case ACTION_INSERT -> {
-                    hasInsertion = true;
+                case ACTION_INSERT -> insertionValue = value;
 
-                    if (quoted) {
-                        insertionValue = quotedValue;
-                        insertionValueStart = -1;
-                        insertionValueEnd = -1;
-                    } else {
-                        insertionValue = null;
-                        insertionValueStart = valueStart;
-                        insertionValueEnd = valueEnd;
-                    }
-                }
+                case ACTION_PHASE -> phaseValue = value;
 
-                case ACTION_PHASE -> phaseValue = quoted
-                        ? quotedValue : new String(source, valueStart, valueEnd - valueStart);
-
-                case ACTION_TRANSFORM -> transformValue = quoted
-                        ? quotedValue : new String(source, valueStart, valueEnd - valueStart);
+                case ACTION_TRANSFORM -> transformValue = value;
 
                 case ACTION_IF -> {
-                    ifValue = quoted ? quotedValue : new String(source, valueStart, valueEnd - valueStart);
+                    ifValue = value;
                     ifDynamic = dynamic;
                     if (branchStart >= 0) {
                         if (branchConditions == null) branchConditions = new ArrayList<>(2);
-                        branchConditions.add(new PendingCondition(ifValue, dynamic, false));
+                        branchConditions.add(new PendingCondition(value, dynamic, false));
                     }
                 }
 
                 case ACTION_UNLESS -> {
-                    unlessValue = quoted ? quotedValue : new String(source, valueStart, valueEnd - valueStart);
+                    unlessValue = value;
                     unlessDynamic = dynamic;
                     if (branchStart >= 0) {
                         if (branchConditions == null) branchConditions = new ArrayList<>(2);
-                        branchConditions.add(new PendingCondition(unlessValue, dynamic, true));
+                        branchConditions.add(new PendingCondition(value, dynamic, true));
                     }
                 }
 
-                case ACTION_FONT -> {
-                    hasFont = true;
+                case ACTION_FONT -> fontValue = value;
 
-                    if (quoted) {
-                        fontValue = quotedValue;
-                        fontValueStart = -1;
-                        fontValueEnd = -1;
-                    } else {
-                        fontValue = null;
-                        fontValueStart = valueStart;
-                        fontValueEnd = valueEnd;
-                    }
-                }
-
-                case ACTION_HEAD -> {
-                    selectedContentPriority = 0;
-                    selectedContentType = ACTION_HEAD;
-                    selectedContentDynamic = dynamic;
-
-                    if (quoted) {
-                        selectedContentValue = quotedValue;
-                        selectedContentValueStart = -1;
-                        selectedContentValueEnd = -1;
-                    } else {
-                        selectedContentValue = null;
-                        selectedContentValueStart = valueStart;
-                        selectedContentValueEnd = valueEnd;
-                    }
-                }
-
-                case ACTION_SPRITE -> {
-                    selectedContentPriority = 1;
-                    selectedContentType = ACTION_SPRITE;
-                    selectedContentDynamic = false;
-
-                    if (quoted) {
-                        selectedContentValue = quotedValue;
-                        selectedContentValueStart = -1;
-                        selectedContentValueEnd = -1;
-                    } else {
-                        selectedContentValue = null;
-                        selectedContentValueStart = valueStart;
-                        selectedContentValueEnd = valueEnd;
-                    }
+                case ACTION_HEAD, ACTION_SPRITE, ACTION_LANG -> {
+                    selectedContentType = action;
+                    selectedContentValue = value;
+                    // A sprite key is read as it is.
+                    selectedContentDynamic = dynamic && action != ACTION_SPRITE;
                 }
 
                 case ACTION_STYLE -> {
-                    styleValue = quoted ? quotedValue : new String(source, valueStart, valueEnd - valueStart);
+                    styleValue = value;
                     styleDynamic = dynamic;
                 }
 
                 case ACTION_COLOR -> {
-                    colorValue = quoted ? quotedValue : new String(source, valueStart, valueEnd - valueStart);
+                    colorValue = value;
                     colorDynamic = dynamic;
                 }
 
                 case ACTION_SHADOW -> {
-                    shadowValue = quoted ? quotedValue : new String(source, valueStart, valueEnd - valueStart);
+                    shadowValue = value;
                     shadowDynamic = dynamic;
                 }
 
                 case ACTION_FORCE_COLOR -> {
-                    forceColorValue = quoted ? quotedValue : new String(source, valueStart, valueEnd - valueStart);
+                    forceColorValue = value;
                     forceColorDynamic = dynamic;
                 }
 
                 case ACTION_FORCE_STYLE -> {
-                    forceStyleValue = quoted ? quotedValue : new String(source, valueStart, valueEnd - valueStart);
+                    forceStyleValue = value;
                     forceStyleDynamic = dynamic;
                 }
 
                 case ACTION_FORCE_SHADOW -> {
-                    forceShadowValue = quoted ? quotedValue : new String(source, valueStart, valueEnd - valueStart);
+                    forceShadowValue = value;
                     forceShadowDynamic = dynamic;
-                }
-
-                case ACTION_LANG -> {
-                    selectedContentPriority = 2;
-                    selectedContentType = ACTION_LANG;
-                    selectedContentDynamic = dynamic;
-
-                    if (quoted) {
-                        selectedContentValue = quotedValue;
-                        selectedContentValueStart = -1;
-                        selectedContentValueEnd = -1;
-                    } else {
-                        selectedContentValue = null;
-                        selectedContentValueStart = valueStart;
-                        selectedContentValueEnd = valueEnd;
-                    }
                 }
             }
         }
 
-        if (selectedClickType != -1
-                && selectedClickValue == null
-                && selectedClickValueStart != -1) {
-            selectedClickValue = new String(
-                    source,
-                    selectedClickValueStart,
-                    selectedClickValueEnd - selectedClickValueStart
-            );
-        }
+        // A segment does one thing on a click and shows one kind of content.
+        requireOne(given, CLICK_ACTIONS, "has one click action");
+        requireOne(given, CONTENT_ACTIONS, "shows one of head, sprite and lang");
 
-        if (selectedContentType != ACTION_UNKNOWN
-                && selectedContentValue == null
-                && selectedContentValueStart != -1) {
-            selectedContentValue = new String(
-                    source,
-                    selectedContentValueStart,
-                    selectedContentValueEnd - selectedContentValueStart
-            );
-        }
-
-        if (hasShow
-                && showText == null
-                && showTextStart != -1) {
-            showText = new String(
-                    source,
-                    showTextStart,
-                    showTextEnd - showTextStart
-            );
-        }
-
-        if (hasInsertion
-                && insertionValue == null
-                && insertionValueStart != -1) {
-            insertionValue = new String(
-                    source,
-                    insertionValueStart,
-                    insertionValueEnd - insertionValueStart
-            );
-        }
-
-        if (hasFont
-                && fontValue == null
-                && fontValueStart != -1) {
-            fontValue = new String(
-                    source,
-                    fontValueStart,
-                    fontValueEnd - fontValueStart
-            );
-        }
-
-        // An empty font names nothing and leaves the font to the surrounding text.
-        final Key font = fontValue == null || fontValue.isEmpty()
-                ? null
-                : parseKey("font", fontValue);
+        final Key font = fontValue == null ? null : parseKey("font", fontValue);
 
         final byte clickType = selectedClickType;
         final String clickValue = selectedClickValue;
@@ -1322,7 +1061,7 @@ final class Compiler {
     /**
      * Builds a group with branches: its content is split at every | outside nested groups, each
      * branch is built with the group's actions, and the n-th if or unless decides about the
-     * n-th branch. The first branch without a condition is the fallback; later ones are unused.
+     * n-th branch. A branch after the last condition is the fallback.
      * Every branch starts in the group's style, as the text of a group without branches does.
      * A condition without placeholders is decided here, so a branch it rules out is dropped and
      * one it confirms ends the choice.
@@ -1333,7 +1072,12 @@ final class Compiler {
                                 int branchStart, int branchEnd, List<PendingCondition> pending,
                                 StringBuilder scratch) {
         final List<String> contents = splitBranches(source, branchStart, branchEnd);
-        final int used = Math.min(contents.size(), pending.size() + 1);
+        if (contents.size() != pending.size() && contents.size() != pending.size() + 1) {
+            throw new TextFormatException("A segment with " + pending.size() + " conditions takes "
+                    + pending.size() + " or " + (pending.size() + 1) + " branches, and this one has "
+                    + contents.size() + "; write \\| for a | that is text", null);
+        }
+        final int used = contents.size();
         final Token[] built = new Token[used];
         for (int index = 0; index < used; index++) {
             built[index] = buildBracketToken0(
@@ -1451,6 +1195,9 @@ final class Compiler {
                                               PlaceholderTable placeholders) {
         final int found = comparisonOperator(value);
         if (found < 0) {
+            if (outsideBraces(value, '=') >= 0) {
+                throw new TextFormatException("A comparison needs ==, not =: " + value.strip(), null);
+            }
             final DynamicValue parts = parts(value, dynamic, placeholders);
             return new Token.Presence(parts.staticParts, parts.placeholderIndices, negated);
         }
@@ -1464,6 +1211,24 @@ final class Compiler {
                 dynamic, placeholders);
         return new Token.Comparison(left.staticParts, left.placeholderIndices,
                 right.staticParts, right.placeholderIndices, operator, negated);
+    }
+
+    // The index of the first such character outside placeholders, or -1.
+    private static int outsideBraces(String value, char wanted) {
+        int braces = 0;
+        for (int index = 0; index < value.length(); index++) {
+            final char character = value.charAt(index);
+            if (character == '\\') {
+                index++;
+            } else if (character == '{') {
+                braces++;
+            } else if (character == '}') {
+                if (braces > 0) braces--;
+            } else if (braces == 0 && character == wanted) {
+                return index;
+            }
+        }
+        return -1;
     }
 
     private static DynamicValue parts(String value, boolean dynamic, PlaceholderTable placeholders) {
@@ -1492,18 +1257,18 @@ final class Compiler {
 
     // Any decimal number; a whole cycle of the colors is 1, so only the fraction matters.
     private static float parsePhase(String value) {
-        if (value == null || value.isEmpty()) return 0f;
+        if (value == null) return 0f;
         for (int index = 0; index < value.length(); index++) {
             final char character = value.charAt(index);
             if ((character < '0' || character > '9') && character != '.' && character != '-' && character != '+') {
-                return 0f;
+                throw new TextFormatException("Invalid phase: " + value, null);
             }
         }
         final double phase;
         try {
             phase = Double.parseDouble(value);
         } catch (NumberFormatException invalid) {
-            return 0f;
+            throw new TextFormatException("Invalid phase: " + value, invalid);
         }
         return (float) (phase - Math.floor(phase));
     }
@@ -1511,7 +1276,6 @@ final class Compiler {
     // Steps applied to every text node in order, and a limit on characters, -1 for none.
     private record Transforms(byte[] steps, int limit) {
 
-        // Unknown names and invalid limits are ignored, like unknown actions.
         private static Transforms parse(String value) {
             final String[] names = value.trim().split("\\s+");
             final byte[] steps = new byte[names.length];
@@ -1521,19 +1285,18 @@ final class Compiler {
                 final String name = raw.toLowerCase(java.util.Locale.ROOT);
                 if (name.startsWith("max:")) {
                     final int parsed = parseIntOrMinusOne(name.substring(4));
-                    if (parsed > 0) limit = limit == -1 ? parsed : Math.min(limit, parsed);
+                    if (parsed <= 0) throw new TextFormatException("Invalid transform limit: " + raw, null);
+                    limit = limit == -1 ? parsed : Math.min(limit, parsed);
                     continue;
                 }
-                final byte step = switch (name) {
+                steps[count++] = switch (name) {
                     case "upper" -> Token.TransformContent.UPPER;
                     case "lower" -> Token.TransformContent.LOWER;
                     case "smallcaps" -> Token.TransformContent.SMALL_CAPS;
                     case "compact" -> Token.TransformContent.COMPACT;
-                    default -> -1;
+                    default -> throw new TextFormatException("Unknown transform step: " + raw, null);
                 };
-                if (step != -1) steps[count++] = step;
             }
-            if (count == 0 && limit == -1) return null;
             return new Transforms(Arrays.copyOf(steps, count), limit);
         }
     }
@@ -1722,8 +1485,8 @@ final class Compiler {
         return false;
     }
 
-    // The token with a color, shadow or style action applied; an invalid fixed value is ignored.
-    // A value with placeholders is read on each render.
+    // The token with a color, shadow or style action applied. A value with placeholders is read
+    // on each render, and an invalid one there leaves the look as it was.
     private static Token withLook(Token content, byte kind, String raw, boolean dynamic, boolean force,
                                   float phase, PlaceholderTable placeholders) {
         if (raw == null) return content;
@@ -1734,7 +1497,10 @@ final class Compiler {
             return Token.LookContent.create(content, kind, value.staticParts, value.placeholderIndices, phase, force);
         }
         final Look look = Look.parse(kind, raw, phase);
-        if (look == null) return content;
+        if (look == null) {
+            final String name = kind == Look.COLOR ? "color" : kind == Look.SHADOW ? "shadow" : "style";
+            throw new TextFormatException("Invalid " + (force ? "force-" : "") + name + " value: " + raw, null);
+        }
         // Only a shadow puts a $ into a valid style.
         if (!Platform.SHADOW_COLORS && (kind == Look.SHADOW || kind == Look.STYLE && raw.indexOf('$') >= 0)) {
             throw unsupported("Shadow colors", "4.18");
@@ -1775,6 +1541,16 @@ final class Compiler {
             pos++;
         }
         return -1;
+    }
+
+    // Rejects a segment that gives more than one of the actions in the mask.
+    private static void requireOne(int given, int mask, String rule) {
+        final int found = given & mask;
+        if (Integer.bitCount(found) < 2) return;
+        final int first = Integer.numberOfTrailingZeros(found);
+        final int second = Integer.numberOfTrailingZeros(found & ~(1 << first));
+        throw new TextFormatException("A segment " + rule + ", and this one has both "
+                + ACTION_NAMES[first] + " and " + ACTION_NAMES[second], null);
     }
 
     private static Token[] pushToken(Token[] arr, int count, Token token) {

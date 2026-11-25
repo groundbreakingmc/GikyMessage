@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class TextTransformTest extends TextTestBase {
 
@@ -63,18 +64,18 @@ class TextTransformTest extends TextTestBase {
         assertEquals("HEL", plain(Text.of("[Hello](transform:\"max:3 upper\")").render()));
         assertEquals("HEL", plain(Text.of("[Hello](transform:\"upper max:3\")").render()));
         assertEquals("He", plain(Text.of("[Hello](transform:\"max:3 max:2\")").render()));
-        assertEquals("Hello", plain(Text.of("[Hello](transform:\"max:0\")").render()));
-        assertEquals("Hello", plain(Text.of("[Hello](transform:\"max:x\")").render()));
+        assertThrows(TextFormatException.class, () -> Text.of("[Hello](transform:\"max:0\")"));
+        assertThrows(TextFormatException.class, () -> Text.of("[Hello](transform:\"max:x\")"));
     }
 
     @Test
-    void stepsRunInOrderAndUnknownStepsAreIgnored() {
+    void stepsRunInOrderAndUnknownStepsAreErrors() {
         assertEquals("abc", transformed("AbC", "upper lower"));
         assertEquals("ABC", transformed("AbC", "lower upper"));
         // Small capitals have no case of their own, so a later case step leaves them.
         assertEquals("ᴀʙᴄ", transformed("ABC", "smallcaps lower"));
-        assertEquals(Component.text("HELLO", NamedTextColor.RED), Text.of("[&cHello](transform:\"shout upper\")").render());
-        assertEquals(Text.of("[Hello]").render(), Text.of("[Hello](transform:shout)").render());
+        assertThrows(TextFormatException.class, () -> Text.of("[&cHello](transform:\"shout upper\")"));
+        assertThrows(TextFormatException.class, () -> Text.of("[Hello](transform:shout)"));
     }
 
     @Test

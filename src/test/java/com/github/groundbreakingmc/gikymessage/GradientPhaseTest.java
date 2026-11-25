@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class GradientPhaseTest extends TextTestBase {
 
@@ -62,21 +63,20 @@ class GradientPhaseTest extends TextTestBase {
     }
 
     @Test
-    void invalidPhaseIsIgnoredAndAPhaseWithoutGradientDoesNothing() {
-        final Component plain = Text.of("[ABC](color:#ff0000-#0000ff)").render();
-        assertEquals(plain, Text.of("[ABC](color:#ff0000-#0000ff, phase:half)").render());
-        assertEquals(plain, Text.of("[ABC](color:#ff0000-#0000ff, phase:1e5)").render());
+    void invalidPhaseIsAnErrorAndAPhaseWithoutGradientDoesNothing() {
+        assertThrows(TextFormatException.class, () -> Text.of("[ABC](color:#ff0000-#0000ff, phase:half)"));
+        assertThrows(TextFormatException.class, () -> Text.of("[ABC](color:#ff0000-#0000ff, phase:1e5)"));
         assertEquals(Text.of("[ABC]").render(), Text.of("[ABC](phase:0.5)").render());
     }
 
     @Test
     void colorStopsHaveNoShortForm() {
-        assertEquals(Text.of("[ABC]").render(), Text.of("[ABC](color:#f00-#00f)").render());
+        assertThrows(TextFormatException.class, () -> Text.of("[ABC](color:#f00-#00f)"));
     }
 
     @Test
-    void lastPhaseWins() {
-        assertEquals(Text.of("[ABC](color:#ff0000-#0000ff, phase:0.5)").render(),
-                Text.of("[ABC](color:#ff0000-#0000ff, phase:0.1, phase:0.5)").render());
+    void aPhaseIsGivenOnce() {
+        assertThrows(TextFormatException.class,
+                () -> Text.of("[ABC](color:#ff0000-#0000ff, phase:0.1, phase:0.5)"));
     }
 }

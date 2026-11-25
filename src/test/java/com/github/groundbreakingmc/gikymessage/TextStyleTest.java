@@ -124,8 +124,9 @@ class TextStyleTest extends TextTestBase {
     }
 
     @Test
-    void firstStyleWinsAndFormattingDoesNotLeak() {
-        final Component result = bound("[A](style:red bold,style:green)B").render().compact();
+    void aStyleIsGivenOnceAndFormattingDoesNotLeak() {
+        assertThrows(TextFormatException.class, () -> Text.of("[A](style:red bold,style:green)"));
+        final Component result = bound("[A](style:red bold)B").render().compact();
         assertEquals(Component.empty().append(Component.text("A", NamedTextColor.RED).decorate(TextDecoration.BOLD))
                 .append(Component.text("B")), result);
     }

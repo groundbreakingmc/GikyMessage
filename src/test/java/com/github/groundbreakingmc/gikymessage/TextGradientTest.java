@@ -239,8 +239,9 @@ class TextGradientTest extends TextTestBase {
             for (final String value : values) {
                 for (final String name : new String[]{"AB", "ABCD"}) {
                     final Component rendered = text.render((key, out) -> out.text(key.equals("name") ? name : value));
-                    assertEquals(Text.of("[" + name + "](color:" + value + ")").render().compact(), rendered.compact(),
-                            value + " " + name);
+                    // An invalid value from a placeholder leaves the text as it is.
+                    final String expected = value.equals("nope") ? "[" + name + "]" : "[" + name + "](color:" + value + ")";
+                    assertEquals(Text.of(expected).render().compact(), rendered.compact(), value + " " + name);
                 }
             }
         }

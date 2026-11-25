@@ -14,6 +14,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ConditionalSegmentTest extends TextTestBase {
@@ -87,13 +88,13 @@ class ConditionalSegmentTest extends TextTestBase {
         assertEquals("VIP Steve", plain(text.render(values("prefix", "VIP", "hidden", "", "name", "Steve"))));
         assertEquals("Steve", plain(text.render(values("prefix", "VIP", "hidden", "yes", "name", "Steve"))));
         assertEquals("Steve", plain(text.render(values("prefix", "", "hidden", "", "name", "Steve"))));
-        assertEquals("x", plain(bound("[x](if:{a}, if:{b})").render(values("a", "", "b", "1"))));
+        assertThrows(TextFormatException.class, () -> Text.of("[x](if:{a}, if:{b})"));
     }
 
     @Test
     void staticConditionsAreDecidedWhileCompiling() {
         assertEquals("x", plain(Text.of("[x](if:yes)").render()));
-        assertEquals("", plain(Text.of("[x](if:\"\")").render()));
+        assertThrows(TextFormatException.class, () -> Text.of("[x](if:\"\")"));
         assertEquals("", plain(Text.of("[x](unless:yes)").render()));
         assertEquals("x", plain(Text.of("[x](unless:\" \")").render()));
         assertTrue(Text.of("[x](if:yes) [y](unless:yes)").keys().isEmpty());
@@ -258,8 +259,8 @@ class ConditionalSegmentTest extends TextTestBase {
 
         // Without a branch left for "otherwise", nothing is shown.
         assertEquals("", plain(bound("[A|B](if:{x}, if:{y})").render(values("x", "", "y", ""))));
-        // Branches after the one without a condition are unused.
-        assertEquals("B", plain(bound("[A|B|C](if:{x})").render(values("x", ""))));
+        // A branch after the fallback has no condition to decide about it.
+        assertThrows(TextFormatException.class, () -> Text.of("[A|B|C](if:{x})"));
     }
 
     @Test
@@ -286,11 +287,11 @@ class ConditionalSegmentTest extends TextTestBase {
     @Test
     void staticConditionsDecideAboutBranchesWhileCompiling() {
         assertEquals("A", plain(Text.of("[A|B](if:yes)").render()));
-        assertEquals("B", plain(Text.of("[A|B](if:\"\")").render()));
+        assertEquals("B", plain(Text.of("[A|B](if:\" \")").render()));
         assertEquals("", plain(Text.of("[A](if:a==b)").render()));
         assertEquals("A", plain(Text.of("[A](if:a==a)").render()));
 
-        final Text<TestValues> mixed = bound("[A|B|C](if:\"\", if:{x})");
+        final Text<TestValues> mixed = bound("[A|B|C](if:\" \", if:{x})");
         assertEquals("B", plain(mixed.render(values("x", "1"))));
         assertEquals("C", plain(mixed.render(values("x", ""))));
         assertEquals("A", plain(bound("[A|B|C](if:yes, if:{x})").render(values("x", "1"))));

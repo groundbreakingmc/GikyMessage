@@ -1,7 +1,6 @@
 package com.github.groundbreakingmc.gikymessage;
 
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.ObjectComponent;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -12,8 +11,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TextLangTest extends TextTestBase {
@@ -80,14 +79,13 @@ class TextLangTest extends TextTestBase {
     void emptyKeyLeavesTheSegmentAsOrdinaryText() {
         final TestValues values = values(Map.of("name", "Steve", "key", ""));
         assertEquals(bound("[{name}]").render(values), bound("[{name}](lang:{key})").render(values));
-        assertEquals(Text.of("[VIP]").render(), Text.of("[VIP](lang:\"\")").render());
+        assertThrows(TextFormatException.class, () -> Text.of("[VIP](lang:\"\")"));
     }
 
     @Test
-    void headWinsOverLang() {
-        assertInstanceOf(ObjectComponent.class, Text.of("[x](lang:myserver.x, head:Steve)").render());
-        assertEquals(Component.translatable("myserver.second", "x"),
-                Text.of("[x](lang:myserver.first, lang:myserver.second)").render());
+    void aSegmentShowsOneKindOfContent() {
+        assertThrows(TextFormatException.class, () -> Text.of("[x](lang:myserver.x, head:Steve)"));
+        assertThrows(TextFormatException.class, () -> Text.of("[x](lang:myserver.first, lang:myserver.second)"));
     }
 
     @Test

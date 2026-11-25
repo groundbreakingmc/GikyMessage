@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class TextFontTest extends TextTestBase {
@@ -67,11 +66,9 @@ class TextFontTest extends TextTestBase {
     }
 
     @Test
-    void lastFontWinsAndAnEmptyFontIsIgnored() {
-        assertEquals(Component.text("A").font(Key.key("b", "second")),
-                Text.of("[A](font:a:first, font:b:second)").render());
-        assertEquals(Component.text("A"), Text.of("[A](font:\"\")").render());
-        assertNull(Text.of("[A](font:a:first, font:\"\")").render().style().font());
+    void aFontIsGivenOnceAndNeverEmpty() {
+        assertThrows(TextFormatException.class, () -> Text.of("[A](font:a:first, font:b:second)"));
+        assertThrows(TextFormatException.class, () -> Text.of("[A](font:\"\")"));
     }
 
     @Test
@@ -80,9 +77,6 @@ class TextFontTest extends TextTestBase {
                 () -> Text.of("[A](font:\"Not A Key\")"));
         assertEquals("Invalid font key: Not A Key", failure.getMessage());
         assertNotNull(failure.getCause());
-        // Only the font that wins is parsed.
-        assertEquals(Component.text("A").font(ICONS),
-                Text.of("[A](font:\"Not A Key\", font:myserver:icons)").render());
     }
 
     @Test

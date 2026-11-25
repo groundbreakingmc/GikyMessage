@@ -66,7 +66,7 @@ class GradientPhaseTest extends TextTestBase {
     void invalidPhaseIsAnErrorAndAPhaseWithoutGradientDoesNothing() {
         assertThrows(TextFormatException.class, () -> Text.of("[ABC](color:#ff0000-#0000ff, phase:half)"));
         assertThrows(TextFormatException.class, () -> Text.of("[ABC](color:#ff0000-#0000ff, phase:1e5)"));
-        assertEquals(Text.of("[ABC]").render(), Text.of("[ABC](phase:0.5)").render());
+        assertEquals(Text.of("ABC").render(), Text.of("[ABC](phase:0.5)").render());
     }
 
     @Test

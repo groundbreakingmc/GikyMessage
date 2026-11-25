@@ -38,16 +38,18 @@ class CompilerOwnershipTest extends TextTestBase {
     }
 
     @Test
-    void reusedFramesRemainIndependentInsideClosedAndUnclosedParents() {
+    void reusedFramesRemainIndependentInsideParentsAndUnclosedBrackets() {
         for (int size : new int[]{8, 16}) {
             String groups = group("a", size) + group("b", 1) + group("c", size + 1);
             List<String> keys = keys("a", size);
             keys.addAll(keys("b", 1));
             keys.addAll(keys("c", size + 1));
-            Component expected = Component.text(String.join("", keys));
-            for (String raw : new String[]{"[" + groups + "]", "[" + groups,
-                    "[[" + groups + "]]", "[[" + groups}) {
-                assertEquals(expected, bound(raw).render((key, output) -> output.text(key)).compact(), raw);
+            String expected = String.join("", keys);
+            // A bracket without its pair is text.
+            for (String[] raw : new String[][]{{"[" + groups + "]()", ""}, {"[" + groups, "["},
+                    {"[[" + groups + "]()]()", ""}, {"[[" + groups, "[["}}) {
+                assertEquals(Component.text(raw[1] + expected),
+                        bound(raw[0]).render((key, output) -> output.text(key)).compact(), raw[0]);
             }
         }
     }
@@ -74,8 +76,8 @@ class CompilerOwnershipTest extends TextTestBase {
 
     private static String group(String prefix, int count) {
         StringBuilder result = new StringBuilder("[");
-        for (String key : keys(prefix, count)) result.append("[{").append(key).append("}]");
-        return result.append(']').toString();
+        for (String key : keys(prefix, count)) result.append("[{").append(key).append("}]()");
+        return result.append("]()").toString();
     }
 
     private static List<String> keys(String prefix, int count) {

@@ -82,7 +82,7 @@ class TextTransformTest extends TextTestBase {
     void componentValuesKeepTheirStructureAndStyles() {
         final Component value = Component.text("ab", NamedTextColor.RED).append(Component.text("cd", NamedTextColor.BLUE));
         final Component rendered = bound("[{v}](transform:upper)").render((key, out) -> out.component(value));
-        final Component expected = bound("[{v}]").render((key, out) -> out.component(
+        final Component expected = bound("[{v}]()").render((key, out) -> out.component(
                 Component.text("AB", NamedTextColor.RED).append(Component.text("CD", NamedTextColor.BLUE))));
         assertEquals(expected, rendered);
     }

@@ -172,7 +172,7 @@ class TextPlainTest extends TextTestBase {
             // Adventure gives the hex code of a named color that named color.
             assertRenders(Component.text("AB", TextColor.color(0xFF5555)), "&cA&#ff5555B");
             // After a group the outer color is back, so repeating it changes nothing.
-            assertEquals(Text.of("&7[&eA] B").render(), Text.of("&7[&eA] &7B").render());
+            assertEquals(Text.of("&7[&eA]() B").render(), Text.of("&7[&eA]() &7B").render());
         }
     }
 

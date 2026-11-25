@@ -35,10 +35,10 @@ class LeadingGroupTest extends TextTestBase {
     @Test
     void followingTextDoesNotInheritStyleSetInsideTheGroup() {
         assertEquals(siblings(Component.text("A", NamedTextColor.RED), Component.text("B")),
-                Text.of("[&cA]B").render());
+                Text.of("[&cA]()B").render());
         assertEquals(siblings(Component.text("A").decorate(TextDecoration.BOLD), Component.text("B"),
                         Component.text("C", NamedTextColor.RED)),
-                Text.of("[&lA]B&cC").render());
+                Text.of("[&lA]()B&cC").render());
     }
 
     @Test

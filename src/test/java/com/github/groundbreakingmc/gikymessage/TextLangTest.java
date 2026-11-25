@@ -78,7 +78,7 @@ class TextLangTest extends TextTestBase {
     @Test
     void emptyKeyLeavesTheSegmentAsOrdinaryText() {
         final TestValues values = values(Map.of("name", "Steve", "key", ""));
-        assertEquals(bound("[{name}]").render(values), bound("[{name}](lang:{key})").render(values));
+        assertEquals(bound("[{name}]()").render(values), bound("[{name}](lang:{key})").render(values));
         assertThrows(TextFormatException.class, () -> Text.of("[VIP](lang:\"\")"));
     }
 

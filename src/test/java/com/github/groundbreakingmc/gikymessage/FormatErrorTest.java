@@ -69,6 +69,6 @@ class FormatErrorTest extends TextTestBase {
 
     @Test
     void invalidValuesFromPlaceholdersLeaveTheLookAsItIs() {
-        assertEquals(Text.of("[x]").render(), bound("[x](color:{c})").render((key, out) -> out.text("rainbow")));
+        assertEquals(Text.of("x").render(), bound("[x](color:{c})").render((key, out) -> out.text("rainbow")));
     }
 }

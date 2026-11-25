@@ -266,7 +266,7 @@ class ConditionalSegmentTest extends TextTestBase {
     @Test
     void aPipeIsTextOutsideConditionalGroupsAndWhenEscaped() {
         assertEquals("a|b", plain(Text.of("[a|b](color:red)").render()));
-        assertEquals("a|b c", plain(Text.of("[a|b] c").render()));
+        assertEquals("[a|b] c", plain(Text.of("[a|b] c").render()));
         assertEquals("a|b", plain(bound("[a\\|b|c](if:{x})").render(values("x", "1"))));
         assertEquals("c", plain(bound("[a\\|b|c](if:{x})").render(values("x", ""))));
     }

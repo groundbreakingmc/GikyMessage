@@ -100,6 +100,8 @@ final class Compiler {
 
         final char[] src = raw.toCharArray();
         final int len = src.length;
+        // Only brackets of segments open and close groups; any other bracket is text.
+        final boolean[] segments = raw.indexOf('[') >= 0 ? segmentBrackets(src, 0, len) : null;
 
         short curDeco = decorations;
         TextColor curColor = color;
@@ -210,7 +212,7 @@ final class Compiler {
                         if (depth == 0) {
                             if (rootTokenCnt == 0 && styleFlush instanceof Token.Plain) {
                                 if (curDeco != 0 || curColor != null || curShadow != null) {
-                                    canHoistRootStyle = !hasRootResetAhead(src, pos, curShadow != null);
+                                    canHoistRootStyle = !hasRootResetAhead(src, segments, pos, curShadow != null);
                                 }
                                 if (canHoistRootStyle) {
                                     inhDeco = curDeco;
@@ -298,7 +300,7 @@ final class Compiler {
                         if (depth == 0) {
                             if (rootTokenCnt == 0 && shadowFlush instanceof Token.Plain) {
                                 if (curDeco != 0 || curColor != null || curShadow != null) {
-                                    canHoistRootStyle = !hasRootResetAhead(src, pos, curShadow != null);
+                                    canHoistRootStyle = !hasRootResetAhead(src, segments, pos, curShadow != null);
                                 }
                                 if (canHoistRootStyle) {
                                     inhDeco = curDeco;
@@ -357,8 +359,8 @@ final class Compiler {
                 continue;
             }
 
-            // Open nested block: [
-            if (c == '[') {
+            // Open a segment: [
+            if (c == '[' && segments[pos]) {
                 final Token accumulated = flushText(
                         textBuf, dynStatic, dynPh, dynPhCnt, hasDyn,
                         curDeco, curColor, curShadow,
@@ -367,7 +369,7 @@ final class Compiler {
                     if (depth == 0) {
                         if (rootTokenCnt == 0 && accumulated instanceof Token.Plain) {
                             if (curDeco != 0 || curColor != null || curShadow != null) {
-                                canHoistRootStyle = !hasRootResetAhead(src, pos, curShadow != null);
+                                canHoistRootStyle = !hasRootResetAhead(src, segments, pos, curShadow != null);
                             }
                             if (canHoistRootStyle) {
                                 inhDeco = curDeco;
@@ -403,25 +405,15 @@ final class Compiler {
                 continue;
             }
 
-            // Close block: ]
-            if (c == ']') {
-                if (depth == 0) {
-                    textBuf.append(c);
-                    pos++;
-                    continue;
-                }
+            // Close a segment: ], always followed by its actions
+            if (c == ']' && segments != null && segments[pos]) {
                 final int contentEnd = pos;
-                pos++;
-
-                int actStart = -1, actEnd = -1;
-                if (pos < len && src[pos] == '(') {
-                    final int parenEnd = findClosingParen(src, pos);
-                    if (parenEnd != -1) {
-                        actStart = pos + 1;
-                        actEnd = parenEnd;
-                        pos = parenEnd + 1;
-                    }
-                }
+                final int parenEnd = findClosingParen(src, pos + 1);
+                // Without actions, as in [&lText](), the segment only keeps its look inside.
+                final boolean noActions = isBlank(src, pos + 2, parenEnd);
+                final int actStart = noActions ? -1 : pos + 2;
+                final int actEnd = noActions ? -1 : parenEnd;
+                pos = parenEnd + 1;
 
                 final Token innerText = flushText(
                         textBuf, dynStatic, dynPh, dynPhCnt, hasDyn,
@@ -468,31 +460,10 @@ final class Compiler {
             pos++;
         }
 
-        Token pending = flushText(textBuf, dynStatic, dynPh, dynPhCnt, hasDyn,
+        // Every segment is closed by now: its brackets are marked only in pairs.
+        final Token pending = flushText(textBuf, dynStatic, dynPh, dynPhCnt, hasDyn,
                 curDeco, curColor, curShadow,
                 inhDeco, inhColor, inhShadow);
-
-        // Close unfinished groups at EOF so their content is preserved.
-        while (depth > 0) {
-            final Frame frame = stack[--depth];
-            curDeco = frame.outerDecorations;
-            curColor = frame.outerColor;
-            curShadow = frame.outerShadow;
-            inhDeco = frame.inheritedDecorations;
-            inhColor = frame.inheritedColor;
-            inhShadow = frame.inheritedShadow;
-
-            pending = buildBracketToken(
-                    pending,
-                    frame.outerDecorations,
-                    frame.outerColor,
-                    frame.outerShadow,
-                    frame.children, frame.childCount,
-                    src, -1, -1, placeholders,
-                    inhDeco, inhColor, inhShadow,
-                    -1, -1
-            );
-        }
 
         if (pending != null) rootTokens = pushToken(rootTokens, rootTokenCnt++, pending);
 
@@ -1112,6 +1083,7 @@ final class Compiler {
     // actions and placeholders. Escapes are kept, so each branch is compiled as written.
     private static List<String> splitBranches(char[] source, int start, int end) {
         final List<String> branches = new ArrayList<>(3);
+        final boolean[] segments = segmentBrackets(source, start, end);
         int depth = 0;
         int branchStart = start;
         for (int index = start; index < end; index++) {
@@ -1120,14 +1092,11 @@ final class Compiler {
                 index++;
             } else if (character == '{') {
                 while (index + 1 < end && source[index + 1] != '}') index++;
-            } else if (character == '[') {
+            } else if (character == '[' && segments[index - start]) {
                 depth++;
-            } else if (character == ']' && depth > 0) {
+            } else if (character == ']' && segments[index - start]) {
                 depth--;
-                if (index + 1 < end && source[index + 1] == '(') {
-                    final int parenEnd = findClosingParen(source, index + 1);
-                    if (parenEnd != -1 && parenEnd < end) index = parenEnd;
-                }
+                index = findClosingParen(source, index + 1);
             } else if (character == '|' && depth == 0) {
                 branches.add(new String(source, branchStart, index - branchStart));
                 branchStart = index + 1;
@@ -1424,10 +1393,10 @@ final class Compiler {
                 : new Token.Constant("", Style.empty(), tokens, count);
     }
 
-    // Finds a root-level reset, ignoring escapes, placeholders, nested groups, and actions.
+    // Finds a root-level reset, ignoring escapes, placeholders, nested segments, and actions.
     // Whether the root text ahead has &r, or with colorsReset any color code, which ends a
     // shadow as well.
-    private static boolean hasRootResetAhead(char[] src, int start, boolean colorsReset) {
+    private static boolean hasRootResetAhead(char[] src, boolean[] segments, int start, boolean colorsReset) {
         int bracketDepth = 0;
 
         for (int index = start; index < src.length; index++) {
@@ -1454,18 +1423,14 @@ final class Compiler {
                 continue;
             }
 
-            if (character == '[') {
+            if (character == '[' && segments != null && segments[index]) {
                 bracketDepth++;
                 continue;
             }
 
-            if (character == ']') {
-                if (bracketDepth > 0) bracketDepth--;
-
-                if (index + 1 < src.length && src[index + 1] == '(') {
-                    final int end = findClosingParen(src, index + 1);
-                    if (end != -1) index = end;
-                }
+            if (character == ']' && segments != null && segments[index]) {
+                bracketDepth--;
+                index = findClosingParen(src, index + 1);
                 continue;
             }
 
@@ -1507,6 +1472,56 @@ final class Compiler {
         }
         if (look.isEmpty()) return content;
         return Token.LookContent.create(content, look, force, isDynamic(content));
+    }
+
+    /**
+     * Marks the brackets of segments, indexed from start: a [ and the ] that pairs with it when
+     * an action list follows that ] at once. Every other bracket is text. Brackets pair as nested
+     * ones do, each ] with the last [ still open; escapes, placeholders and action lists are
+     * skipped, as the compiler skips them.
+     */
+    private static boolean[] segmentBrackets(char[] src, int start, int end) {
+        final boolean[] segments = new boolean[end - start];
+        int[] open = new int[INITIAL_STACK_CAPACITY];
+        int depth = 0;
+        boolean noMorePlaceholders = false;
+        for (int index = start; index < end; index++) {
+            final char character = src[index];
+            if (character == '\\') {
+                index++;
+            } else if (character == '{' && !noMorePlaceholders) {
+                int close = index + 1;
+                while (close < end && src[close] != '}') close++;
+                if (close < end) {
+                    index = close;
+                } else {
+                    noMorePlaceholders = true;
+                }
+            } else if (character == '[') {
+                if (depth == open.length) open = Arrays.copyOf(open, depth << 1);
+                open[depth++] = index;
+            } else if (character == ']' && depth > 0) {
+                final int opening = open[--depth];
+                if (index + 1 < end && src[index + 1] == '(') {
+                    final int close = findClosingParen(src, index + 1);
+                    if (close == -1 || close >= end) {
+                        throw new TextFormatException("The action list of a segment is not closed: "
+                                + new String(src, opening, Math.min(end, opening + 40) - opening), null);
+                    }
+                    segments[opening - start] = true;
+                    segments[index - start] = true;
+                    index = close;
+                }
+            }
+        }
+        return segments;
+    }
+
+    private static boolean isBlank(char[] src, int start, int end) {
+        for (int index = start; index < end; index++) {
+            if (src[index] != ' ') return false;
+        }
+        return true;
     }
 
     // Finds the ) that closes the action list opened at start. The list is read the way its

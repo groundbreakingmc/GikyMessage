@@ -39,13 +39,13 @@ class RejectedValueTest extends TextTestBase {
     @Test
     void rejectedHeadNameFromAPlaceholderLeavesTheSegmentAsText() {
         final Text<TestValues> head = bound("[&7{name}](head:{name})");
-        final Text<TestValues> plain = bound("[&7{name}]");
+        final Text<TestValues> plain = bound("[&7{name}]()");
         assertTrue(containsHead(head.render(text("Steve"))));
         for (final String name : List.of("Steve Jobs", "Игрок", "abcdefghijklmnopq")) {
             assertEquals(plain.render(text(name)), head.render(text(name)), name);
         }
         // An unresolved key renders literally, and this one is too long for a name.
-        assertEquals(Text.of("[x]").render(), Text.of("[x](head:{a_long_placeholder})").render());
+        assertEquals(Text.of("x").render(), Text.of("[x](head:{a_long_placeholder})").render());
     }
 
     @Test

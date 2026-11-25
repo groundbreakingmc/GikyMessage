@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Heads named by a name, a UUID, a skin texture or a textures value, or reported by a
- * placeholder.
+ * placeholder, with or without the hat layer.
  */
 class HeadValueTest extends TextTestBase {
 
@@ -57,9 +57,20 @@ class HeadValueTest extends TextTestBase {
     }
 
     @Test
+    void flatHeadLeavesOutTheHatLayer() {
+        assertTrue(head(Text.of("[x](head:Steve)").render()).hat());
+        assertFalse(head(Text.of("[x](flat-head:Steve)").render()).hat());
+        assertFalse(head(bound("[{player}](flat-head)").render((key, out) -> out.text("Steve"))).hat());
+        assertThrows(TextFormatException.class, () -> Text.of("[x](head:Steve, flat-head:Steve)"));
+    }
+
+    @Test
     void aHeadFromAPlaceholderKeepsItsSkin() {
         final PlayerHeadObjectContents.SkinSource steve = builder -> builder.name("Steve").id(NOTCH);
         final Component skin = Component.object(ObjectContents.playerHead(steve));
-        assertEquals(NOTCH, head(bound("[x](head:{skin})").render((key, out) -> out.component(skin))).id());
+        final PlayerHeadObjectContents flat = head(bound("[x](flat-head:{skin})").render((key, out) -> out.component(skin)));
+        assertEquals(NOTCH, flat.id());
+        assertFalse(flat.hat());
+        assertTrue(head(bound("[x](head:{skin})").render((key, out) -> out.component(skin))).hat());
     }
 }

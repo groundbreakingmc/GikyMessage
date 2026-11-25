@@ -10,7 +10,7 @@ import java.util.Base64;
 import java.util.UUID;
 
 /**
- * Reads the values of head. It is a class of its own because it uses Adventure's
+ * Reads the values of head and flat-head. It is a class of its own because it uses Adventure's
  * object types, absent before 4.25: only templates with heads load it.
  *
  * <p>The form of a value tells what it names: a UUID, a skin texture of a resource pack as a key
@@ -28,11 +28,12 @@ final class Heads {
      * Reads a head from its value.
      *
      * @param value the value as written or read from placeholders
+     * @param hat   whether the head shows the hat layer of the skin
      * @return the head, or null when the value names none
      */
-    static PlayerHeadObjectContents fromValue(String value) {
+    static PlayerHeadObjectContents fromValue(String value, boolean hat) {
         if (value.isEmpty()) return null;
-        final PlayerHeadObjectContents.Builder head = ObjectContents.playerHead();
+        final PlayerHeadObjectContents.Builder head = ObjectContents.playerHead().hat(hat);
 
         final UUID id = uuid(value);
         if (id != null) return head.id(id).build();
@@ -61,14 +62,16 @@ final class Heads {
     }
 
     /**
-     * The head a placeholder reported as a component. A plugin reports the skin of a player that way, as the server has it, including one set by
+     * The head a placeholder reported as a component, shown with or without the hat layer. A
+     * plugin reports the skin of a player that way, as the server has it, including one set by
      * a skin plugin: {@code Component.object(ObjectContents.playerHead(player))} on Paper.
      *
      * @return the head, or null when the value is no head
      */
-    static PlayerHeadObjectContents fromComponent(Object value) {
-        return value instanceof ObjectComponent object && object.contents() instanceof PlayerHeadObjectContents head
-                ? head : null;
+    static PlayerHeadObjectContents fromComponent(Object value, boolean hat) {
+        if (!(value instanceof ObjectComponent object)
+                || !(object.contents() instanceof PlayerHeadObjectContents head)) return null;
+        return head.hat() == hat ? head : head.toBuilder().hat(hat).build();
     }
 
     // A UUID with or without its dashes.

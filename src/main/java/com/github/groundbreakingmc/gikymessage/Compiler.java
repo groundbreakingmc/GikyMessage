@@ -48,18 +48,20 @@ final class Compiler {
     private static final byte ACTION_FORCE_STYLE = 20;
     private static final byte ACTION_FORCE_SHADOW = 21;
     private static final byte ACTION_ATLAS = 22;
+    private static final byte ACTION_FLAT_HEAD = 23;
 
     /** The actions done on a click, a bit per action code. */
     private static final int CLICK_ACTIONS =
             1 << ACTION_RUN | 1 << ACTION_SUGGEST | 1 << ACTION_URL | 1 << ACTION_COPY | 1 << ACTION_PAGE;
     /** The actions that show something in place of the text, a bit per action code. */
-    private static final int CONTENT_ACTIONS = 1 << ACTION_HEAD | 1 << ACTION_SPRITE | 1 << ACTION_LANG;
+    private static final int CONTENT_ACTIONS =
+            1 << ACTION_HEAD | 1 << ACTION_FLAT_HEAD | 1 << ACTION_SPRITE | 1 << ACTION_LANG;
     /**
      * The actions that may go without a value, a bit per action code: they take the text of
      * their segment, and if takes its placeholders.
      */
     private static final int TEXT_ACTIONS = 1 << ACTION_RUN | 1 << ACTION_SUGGEST | 1 << ACTION_URL
-            | 1 << ACTION_COPY | 1 << ACTION_INSERT | 1 << ACTION_HEAD | 1 << ACTION_IF;
+            | 1 << ACTION_COPY | 1 << ACTION_INSERT | 1 << ACTION_HEAD | 1 << ACTION_FLAT_HEAD | 1 << ACTION_IF;
 
     /** What a segment hidden while compiling is replaced with; it renders nothing. */
     private static final Token EMPTY_SEGMENT = new Token.Constant(Component.empty());
@@ -759,7 +761,7 @@ final class Compiler {
                             ACTION_COPY,
                             ACTION_INSERT,
                             ACTION_SHOW,
-                            ACTION_HEAD, ACTION_COLOR, ACTION_STYLE, ACTION_SHADOW, ACTION_FORCE_COLOR,
+                            ACTION_HEAD, ACTION_FLAT_HEAD, ACTION_COLOR, ACTION_STYLE, ACTION_SHADOW, ACTION_FORCE_COLOR,
                             ACTION_FORCE_STYLE, ACTION_FORCE_SHADOW, ACTION_LANG,
                             ACTION_IF, ACTION_UNLESS -> true;
 
@@ -896,7 +898,7 @@ final class Compiler {
 
                 case ACTION_ATLAS -> atlasValue = value;
 
-                case ACTION_HEAD, ACTION_SPRITE, ACTION_LANG -> {
+                case ACTION_HEAD, ACTION_FLAT_HEAD, ACTION_SPRITE, ACTION_LANG -> {
                     selectedContentType = action;
                     selectedContentValue = value;
                     // A sprite key is read as it is.
@@ -937,7 +939,7 @@ final class Compiler {
 
         // A segment does one thing on a click and shows one kind of content.
         requireOne(given, CLICK_ACTIONS, "has one click action");
-        requireOne(given, CONTENT_ACTIONS, "shows one of head, sprite and lang");
+        requireOne(given, CONTENT_ACTIONS, "shows one of head, flat-head, sprite and lang");
         if (atlasValue != null && selectedContentType != ACTION_SPRITE) {
             throw new TextFormatException("The atlas action names the atlas of a sprite, and this segment has none",
                     null);
@@ -976,7 +978,7 @@ final class Compiler {
 
         Token contentToken;
 
-        final boolean head = selectedContentType == ACTION_HEAD;
+        final boolean head = selectedContentType == ACTION_HEAD || selectedContentType == ACTION_FLAT_HEAD;
         if ((head || selectedContentType == ACTION_SPRITE) && !Platform.OBJECT_COMPONENTS) {
             throw unsupported("Head and sprite objects", "4.25");
         }
@@ -985,17 +987,20 @@ final class Compiler {
         final Transforms transforms = transformValue == null ? null : Transforms.parse(transformValue);
 
         if (head) {
+            // flat-head leaves out the hat layer of the skin.
+            final boolean hat = selectedContentType == ACTION_HEAD;
             if (selectedContentDynamic) {
                 final DynamicValue dynamicHead = parseDynamicValue(selectedContentValue, placeholders);
                 contentToken = new Token.ObjDyn(
                         dynamicHead.staticParts,
                         dynamicHead.placeholderIndices,
+                        hat,
                         contentStyle,
                         transform(wrapContent(innerText, children, childCount, contentStyle), transforms)
                 );
             } else {
                 try {
-                    contentToken = Token.Obj.head(selectedContentValue, contentStyle);
+                    contentToken = Token.Obj.head(selectedContentValue, hat, contentStyle);
                 } catch (IllegalArgumentException rejected) {
                     // Like an invalid sprite key, a fixed value that names no head is a template error.
                     throw new TextFormatException("Invalid head: " + selectedContentValue, rejected);
@@ -1768,7 +1773,7 @@ final class Compiler {
     private static final String[] ACTION_NAMES = {
             null, "run", "suggest", "url", "copy", "insert", "show", "head", "sprite", "page",
             "color", "style", "font", "lang", "phase", "if", "unless", "transform",
-            "shadow", "force-color", "force-style", "force-shadow", "atlas"
+            "shadow", "force-color", "force-style", "force-shadow", "atlas", "flat-head"
     };
 
     private static byte actionType(char[] source, int offset, int length) {

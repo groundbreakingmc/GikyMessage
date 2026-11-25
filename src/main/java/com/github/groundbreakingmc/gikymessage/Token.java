@@ -966,8 +966,8 @@ interface Token {
         // These factories keep Adventure's object types, absent before 4.25, out of the
         // compiler: it must load on an older Adventure for templates that use no objects.
         // A value that names no head is rejected.
-        static Obj head(String value, Style style) {
-            final ObjectContents head = Heads.fromValue(value);
+        static Obj head(String value, boolean hat, Style style) {
+            final ObjectContents head = Heads.fromValue(value, hat);
             if (head == null) throw new IllegalArgumentException("No head is named " + value);
             return new Obj(head, style);
         }
@@ -992,13 +992,15 @@ interface Token {
 
         private final String[] staticParts;
         private final int[] placeholderIndices;
+        private final boolean hat;
         private final Style style;
         // The segment's own text, rendered when the value names no head.
         private final Token fallback;
 
-        ObjDyn(String[] staticParts, int[] placeholderIndices, Style style, Token fallback) {
+        ObjDyn(String[] staticParts, int[] placeholderIndices, boolean hat, Style style, Token fallback) {
             this.staticParts = staticParts;
             this.placeholderIndices = placeholderIndices;
+            this.hat = hat;
             this.style = style;
             this.fallback = fallback;
         }
@@ -1007,10 +1009,11 @@ interface Token {
         public Component render(Object[] placeholders, long[] numbers) {
             // A sole placeholder may report a head itself, such as the skin of a player.
             ObjectContents head = this.staticParts.length == 0 && this.placeholderIndices.length == 1
-                    ? Heads.fromComponent(placeholders[this.placeholderIndices[0]])
+                    ? Heads.fromComponent(placeholders[this.placeholderIndices[0]], this.hat)
                     : null;
             if (head == null) {
-                head = Heads.fromValue(buildText(this.staticParts, this.placeholderIndices, placeholders, numbers));
+                head = Heads.fromValue(buildText(this.staticParts, this.placeholderIndices, placeholders, numbers),
+                        this.hat);
             }
             // A placeholder value must not fail the render: the segment stays text.
             if (head == null) return this.fallback.render(placeholders, numbers);

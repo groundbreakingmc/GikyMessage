@@ -68,9 +68,9 @@
 ![При наведении на ник видно «Написать игроку Steve», клик вставляет /msg Steve в строку
 чата](../images/ru/ph-actions.svg)
 
-Плейсхолдеры подставляются в действиях `run`, `suggest`, `url`, `copy`, `show`, `color`, `style`,
-`shadow` и их `force-`-версиях, `head`, `lang`, `if` и `unless`. Остальные — `insert`, `font`,
-`sprite`, `phase`, `transform` и `page` — принимают только неизменный текст.
+Плейсхолдеры подставляются в действиях `run`, `suggest`, `url`, `copy`, `insert`, `show`, `color`,
+`style`, `shadow` и их `force-`-версиях, `head`, `flat-head`, `lang`, `if` и `unless`. Остальные —
+`font`, `sprite`, `atlas`, `phase`, `transform` и `page` — принимают только неизменный текст.
 
 ## Для разработчиков
 

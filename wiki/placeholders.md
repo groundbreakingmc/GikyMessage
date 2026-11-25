@@ -68,9 +68,9 @@ who clicks:
 ![Hovering the name shows 'Click to message Steve'; a click types /msg Steve into
 chat](images/en/ph-actions.svg)
 
-These actions fill in placeholders: `run`, `suggest`, `url`, `copy`, `show`, `color`, `style`,
-`shadow` and their `force-` versions, `head`, `lang`, `if` and `unless`. The rest — `insert`,
-`font`, `sprite`, `phase`, `transform` and `page` — take fixed text only.
+These actions fill in placeholders: `run`, `suggest`, `url`, `copy`, `insert`, `show`, `color`,
+`style`, `shadow` and their `force-` versions, `head`, `flat-head`, `lang`, `if` and `unless`. The
+rest — `font`, `sprite`, `atlas`, `phase`, `transform` and `page` — take fixed text only.
 
 ## For developers
 

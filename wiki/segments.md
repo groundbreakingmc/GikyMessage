@@ -120,8 +120,8 @@ given once, so `show:a, show:b` is an error too.
 
 ## Actions without a value
 
-`run`, `suggest`, `url`, `copy`, `insert` and `head` can go without a value. Then they take the
-text of the segment as the player reads it, without color codes:
+`run`, `suggest`, `url`, `copy`, `insert`, `head` and `flat-head` can go without a value. Then they
+take the text of the segment as the player reads it, without color codes:
 
 ```text
 [&e&nplay.example.com](copy)       copies play.example.com
@@ -181,17 +181,54 @@ from your resource pack:
 ![A small player head in front of the name, and a coin icon in front of the
 balance](images/en/seg-head.svg)
 
-The text inside the brackets is a backup. If a placeholder gives a name that can't belong to a
-player, such as one with spaces or non-Latin letters, the segment shows its text instead of a head.
-A fixed name that isn't valid, as in `head:Steve Jobs`, stops the message from loading with an
-error. `[{player}](head)` takes the name from the text of the segment, which is also the backup.
+The text inside the brackets is a backup. If a placeholder gives a value that names no head, such as
+a name with spaces or non-Latin letters, the segment shows its text instead of a head. A fixed value
+that names no head, as in `head:Steve Jobs`, stops the message from loading with an error.
+`[{player}](head)` takes the name from the text of the segment, which is also the backup.
+
+### What `head:` takes
+
+`head:` tells what its value names by its form:
+
+| Value | Head |
+|---|---|
+| `Steve` | The player with that name, up to 16 characters |
+| `069a79f4-44e9-4726-a5be-fca90e38aaf5` | The player with that UUID, with or without dashes |
+| `myserver:skins/knight`, `entity/player/wide/steve` | A skin texture from a resource pack: a path in `textures/`, without `.png` |
+| `ewogICJ0aW1lc3RhbXAiIDog…` | The `textures` value of a profile: the base64 text that skin sites give |
+
+A head by name or UUID shows the skin Mojang has for that player. A skin set on the server, for
+example by SkinsRestorer, shows only when the plugin gives the head itself
+([Java API](java-api.md#player-skins)).
+
+### Without the hat layer: `flat-head:`
+
+`flat-head:` takes the same values as `head:` and also works without a value, but leaves out the hat
+layer, the outer layer of the skin:
+
+```text
+[&8?](flat-head:{player}) &f{player}
+```
+
+A segment shows one of `head:`, `flat-head:`, `sprite:` and `lang:`; two of them are an error.
+
+### Sprites and atlases
 
 Sprites come from the game's [block atlas](https://minecraft.wiki/w/Atlas#List_of_atlases). It
 already holds every texture in a resource pack's `textures/block/` folders, so
 `assets/myserver/textures/block/coin.png` is `sprite:myserver:block/coin`. A texture in another
 folder, like `icons/coin` above, has to be added to the atlas by the pack, in
-`assets/minecraft/atlases/blocks.json` ([format](https://minecraft.wiki/w/Atlas#JSON_format)). Item
-textures such as `item/diamond` live in a separate atlas since Minecraft 1.21.11 and can't be used.
+`assets/minecraft/atlases/blocks.json` ([format](https://minecraft.wiki/w/Atlas#JSON_format)).
+
+`atlas:` takes the sprite from another atlas. `gui` holds the interface sprites from
+`textures/gui/sprites/`, such as hearts, and `items` holds item textures since Minecraft 1.21.11:
+
+```text
+[&c♥](sprite:hud/heart/full, atlas:gui) &f{health}
+[&b◆](sprite:item/diamond, atlas:items) &f{diamonds}
+```
+
+`atlas:` is fixed text and goes only with `sprite:`; without it, it is an error.
 
 > [!NOTE]
 > Players need Minecraft 1.21.9 or newer to see heads and sprites, and the server needs Adventure
@@ -233,8 +270,10 @@ The font name is fixed text; placeholders don't work here.
 | `page:2` | Turns a book page on click | — | [↑](#page--turn-a-book-page) |
 | `show:text` | Shows a tooltip | ✅ | [↑](#tooltips-show) |
 | `insert:text` | Inserts text on Shift+click | ✅ | [↑](#shift-click-insert) |
-| `head:name` | Shows a player's head | ✅ | [↑](#player-heads-and-sprites) |
-| `sprite:key` | Shows a texture | — | [↑](#player-heads-and-sprites) |
+| `head:name` | Shows a player's head: a name, a UUID, a skin texture or a textures value | ✅ | [↑](#what-head-takes) |
+| `flat-head:name` | The same head without the hat layer of the skin | ✅ | [↑](#without-the-hat-layer-flat-head) |
+| `sprite:key` | Shows a texture | — | [↑](#sprites-and-atlases) |
+| `atlas:key` | The atlas of the sprite, `blocks` if not given | — | [↑](#sprites-and-atlases) |
 | `font:key` | Uses another font | — | [↑](#fonts) |
 | `color:…`, `style:…`, `shadow:…` | Colors the segment where its text sets no color or style; a value like `#ff5555-#5555ff` is a [gradient](gradients.md) | ✅ | [Colors](colors.md#coloring-one-part-color-and-style) |
 | `force-color:…`, `force-style:…`, `force-shadow:…` | Colors the whole segment, over codes inside it | ✅ | [Colors](colors.md#overriding-everything-force-color-force-style-force-shadow) |
@@ -243,7 +282,7 @@ The font name is fixed text; placeholders don't work here.
 | `lang:key` | Translates it to each player's language | ✅ | [Translations](translations.md) |
 | `transform:…` | Changes its text: case, numbers, length | — | [Transforms](transforms.md) |
 
-`run`, `suggest`, `url`, `copy`, `insert`, `head` and `if` also work [without a
+`run`, `suggest`, `url`, `copy`, `insert`, `head`, `flat-head` and `if` also work [without a
 value](#actions-without-a-value).
 
 ---

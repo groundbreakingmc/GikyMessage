@@ -45,8 +45,9 @@ Brackets without `(` right after them are plain text: `&8[&6VIP&8]`.
 | `page:2` | Turns a book page on click |
 | `show:&7Tooltip\nSecond line` | Tooltip |
 | `insert:text` | Inserts text on Shift+click |
-| `head:{player}` | Player head *(1.21.9+)* |
-| `sprite:myserver:icons/coin` | Texture *(1.21.9+)* |
+| `head:{player}`, `head:<UUID>`, `head:myserver:skins/knight` | Player head by name, UUID, skin texture or textures value *(1.21.9+)* |
+| `flat-head:{player}` | The same head without the hat layer of the skin *(1.21.9+)* |
+| `sprite:myserver:icons/coin`, `sprite:hud/heart/full, atlas:gui` | Texture from the blocks atlas or the one named *(1.21.9+)* |
 | `font:uniform` | Another font |
 | `color:red`, `style:"gold bold $#000000"`, `shadow:#000000:80` | Color, style and shadow where the segment's text sets none |
 | `force-color:red`, `force-style:"gold bold"`, `force-shadow:none` | The same, over everything inside the segment |
@@ -57,7 +58,8 @@ Brackets without `(` right after them are plain text: `&8[&6VIP&8]`.
 
 - Separate actions with commas; quote values that contain a comma or `)`: `run:"/say a, b"`.
 - Inside quotes write `\"` for a quote; `\n` and the other escapes work as everywhere.
-- `run`, `suggest`, `url`, `copy`, `insert` and `head` without a value take the segment's text.
+- `run`, `suggest`, `url`, `copy`, `insert`, `head` and `flat-head` without a value take the
+  segment's text.
 - One click action per segment, each action once. An unknown action, an empty value or a mistake
   in a fixed value stops the message from loading with an error.
 

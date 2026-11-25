@@ -123,11 +123,12 @@ accepted.
 - Actions are separated by `,`. Spaces around names and values are trimmed; only `suggest` keeps
   trailing spaces.
 - Action names are lowercase and case-sensitive. An unknown name is a load error.
-- `run`, `suggest`, `url`, `copy`, `insert` and `head` may be written without a value: then they
-  take the segment's text as the player reads it, codes and nested segments' actions left out,
-  placeholders read: `[&e&nplay.example.com](copy)`, `[&e/spawn](suggest, show:&7Teleport)`,
-  `[{player}](head)`. `if` without a value is in section 4. Any other action without a value, and
-  an empty value such as `show:` or `font:""`, is a load error.
+- `run`, `suggest`, `url`, `copy`, `insert`, `head` and `flat-head` may be written without a
+  value: then they take the segment's text as the player reads it, codes and nested segments'
+  actions left out, placeholders read: `[&e&nplay.example.com](copy)`,
+  `[&e/spawn](suggest, show:&7Teleport)`, `[{player}](head)`. `if` without a value is in
+  section 4. Any other action without a value, and an empty value such as `show:` or `font:""`, is
+  a load error.
 - Quote a value that contains `,` or `)`, with `"…"` or `'…'`.
 - A quote opens a quoted value only as the first character of a value. Anywhere else `'` and `"` are
   ordinary characters, so `show:Don't click` needs no quotes. Inside a quoted value the other kind
@@ -140,9 +141,10 @@ accepted.
 - `color` wins over the color in `style`, and `shadow` over the shadow in `style`. A `force-` action
   wins over a plain one: `[Text](color:red, force-color:blue)` is blue.
 - One click action per segment: two of `run`, `suggest`, `url`, `copy`, `page` are a load error.
-- One content action per segment: two of `head`, `sprite`, `lang` are a load error.
+- One content action per segment: two of `head`, `flat-head`, `sprite`, `lang` are a load error.
+  `atlas` without `sprite` is a load error.
 - A fixed value that isn't valid (a color, style, shadow, page, phase, transform step, key, head
-  name or link) is a load error. A value from a placeholder never fails: an invalid one is left out.
+  or link) is a load error. A value from a placeholder never fails: an invalid one is left out.
 
 ### 3.2 Actions
 
@@ -161,8 +163,10 @@ accepted.
 | `force-color`, `force-style`, `force-shadow` | as `color`, `style`, `shadow` | yes | The same look over everything inside the segment (section 3). A forced gradient colors every character. `force-style:reset` also removes every shadow inside. |
 | `phase` | number, a full loop is `1` | no | Shifts the segment's gradients, of colors and of shadows, along the text; `0` and `1` look the same, negative values move the other way. |
 | `font` | resource key; the namespace defaults to `minecraft` | no | Font: `font:uniform`. |
-| `head` | player name | yes | Replaces the segment with that player's head (Minecraft 1.21.9+). If a name from a placeholder can't belong to a player (spaces, more than 16 characters), the segment's text is shown instead; a fixed invalid name is a load error. |
-| `sprite` | key of a texture in the blocks atlas: `block/stone`; a resource pack's `assets/myserver/textures/block/coin.png` is `myserver:block/coin` | no | Replaces the segment with that texture (Minecraft 1.21.9+). Only the blocks atlas is used; item textures are in a separate atlas since Minecraft 1.21.11. |
+| `head` | read by its form: a UUID, with or without dashes; a skin texture of a resource pack as a key with a namespace or a path, relative to `textures/` and without `.png` (`myserver:skins/knight`, `entity/player/wide/steve`); a player name of up to 16 characters; or the base64 `textures` value of a profile, as skin sites give it | yes | Replaces the segment with that head (Minecraft 1.21.9+). A head by name or UUID shows the skin Mojang has for it. A value from a placeholder that names no head shows the segment's text instead; a fixed one is a load error. A placeholder may also report a head as a component (on Paper `Component.object(ObjectContents.playerHead(player))`, which carries the skin the server has, including one set by SkinsRestorer); `head` keeps its skin. |
+| `flat-head` | as `head` | yes | The same head without the hat layer, the outer layer of the skin. |
+| `sprite` | key of a texture in the atlas: `block/stone`; a resource pack's `assets/myserver/textures/block/coin.png` is `myserver:block/coin` | no | Replaces the segment with that texture (Minecraft 1.21.9+). |
+| `atlas` | atlas key: `gui` (sprites from `textures/gui/sprites/`, such as `hud/heart/full`), `items` (item textures since Minecraft 1.21.11) and others | no | The atlas of the segment's `sprite`; without it the blocks atlas is used. Only with `sprite`: `[&c♥](sprite:hud/heart/full, atlas:gui)`. |
 | `lang` | translation key: `item.minecraft.diamond` | yes | Text in each player's game language. The segment text is the fallback for clients without the key (shown on Minecraft 1.19.4+). The style at the start of the segment text applies to the whole translation; codes later inside it are dropped. An empty key from a placeholder leaves plain text. |
 | `if`, `unless` | condition (section 4) | yes | Shows or hides the segment, or picks a branch. |
 | `transform` | steps (section 5) | no | Changes the segment's text. |
@@ -303,8 +307,10 @@ The MiniMessage format itself: https://docs.papermc.io/adventure/minimessage/for
 | `<pride>`, `<pride:flag>` | `color:` with the flag's colors joined by `-` (approximation) |
 | `<lang:key>`, `<tr:key>`, `<translate:key>` | `[](lang:key)` |
 | `<lang_or:key:Fallback>` | `[Fallback](lang:key)` |
-| `<head:Steve>` | `[](head:Steve)`; with a placeholder `[{player}](head)` |
+| `<head:Steve>`, `<head:UUID>` | `[](head:Steve)`, `[](head:UUID)`; with a placeholder `[{player}](head)` |
+| `<head:Steve:false>` (no outer layer) | `[](flat-head:Steve)` |
 | `<sprite:block/stone>`, `<sprite:blocks:block/stone>` | `[](sprite:block/stone)` |
+| `<sprite:items:item/diamond>` | `[](sprite:item/diamond, atlas:items)` |
 | `<player>` and other plugin tags | `{player}` |
 | `\<` | `<` |
 
@@ -312,9 +318,7 @@ The MiniMessage format itself: https://docs.papermc.io/adventure/minimessage/for
 
 Drop these and tell the user: `<hover:show_item:…>`, `<hover:show_entity:…>`, `<key:…>` keybinds,
 `<selector:…>`, `<score:…>`, `<nbt:…>`/`<data:…>`, translation arguments (`<lang:key:arg…>` keeps
-only the key), `<click:show_dialog:…>` and `<click:custom:…>`, `<head:…>` with a UUID, a texture or
-an `outer_layer` argument, `<sprite:…>` from an atlas other than blocks (such as `items`), and
-custom plugin tags that are more than plain placeholders. A plugin can often supply such content as
+only the key), `<click:show_dialog:…>` and `<click:custom:…>`, and custom plugin tags that are more than plain placeholders. A plugin can often supply such content as
 a placeholder value instead.
 
 ### 7.4 Examples
@@ -436,7 +440,7 @@ an invalid address, or branches that don't match their conditions.
 |---|---|---|
 | `lang:` | 4.13+ | 1.19.4+ to show the fallback text |
 | `$#` shadows, `shadow:`, `force-shadow:`, shadow gradients | 4.18+ | 1.21.4+ |
-| `head:`, `sprite:` | 4.25+ | 1.21.9+ |
+| `head:`, `flat-head:`, `sprite:` | 4.25+ | 1.21.9+ |
 
 On an older Adventure, a message that uses these features fails to load with a
 `TextFormatException`.

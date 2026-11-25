@@ -60,8 +60,8 @@ With `{rank}` = `vip` the game looks up `myserver.rank.vip`, and players without
 
 - The translation takes the segment's style as a whole: write `[&6VIP](lang:…)` or
   `&6[VIP](lang:…)`. Colors in the middle of the text, as in `[V&cIP](lang:…)`, are dropped.
-- A segment shows one kind of content: two of `head:`, `sprite:` and `lang:` in one segment are an
-  error. `color:`, `style:` and `shadow:` work with `lang:` as usual.
+- A segment shows one kind of content: two of `head:`, `flat-head:`, `sprite:` and `lang:` in one
+  segment are an error. `color:`, `style:` and `shadow:` work with `lang:` as usual.
   A translation can't be split into letters, so a [gradient](gradients.md) gives it its first
   color.
 - If the key from a placeholder is empty, the segment stays ordinary text. An empty fixed key, as in

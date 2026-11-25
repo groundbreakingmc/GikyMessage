@@ -127,11 +127,15 @@ Check these in order:
 
 ### A player head isn't shown
 
-**Cause:** heads need Minecraft 1.21.9 or newer on the player's side, and the name must be one a
-player could have: at most 16 characters, without spaces or non-Latin letters. For other names the
-segment shows its text instead.
+**Cause:** heads need Minecraft 1.21.9 or newer on the player's side, and the value must name a
+head: a name a player could have (at most 16 characters, without spaces or non-Latin letters), a
+UUID, a skin texture or a textures value. For other values the segment shows its text instead.
 
-**Fix:** check the client version and the name. [More](segments.md#player-heads-and-sprites).
+**Fix:** check the client version and the value. [More](segments.md#what-head-takes).
+
+If the head shows a default skin or someone else's, the head is given by name, and the skin set on
+the server, for example by SkinsRestorer, isn't used: the plugin has to give the head itself
+([Java API](java-api.md#player-skins)).
 
 ---
 
@@ -153,7 +157,8 @@ GikyMessage refuses to load a message with a mistake in it, and the error says w
 |---|---|
 | `Unknown action` | An action name is misspelled, such as `RUN:` or `tooltip:`, or text in brackets stands right before `(` |
 | `needs a value`, `has an empty value` | An action without a value that needs one, such as `show`, or an empty one: `show:`, `font:""` |
-| `is given twice`, `has one click action`, `shows one of` | An action is repeated, or two click actions (`run`, `url`, …) or two of `head`, `sprite` and `lang` meet in one segment |
+| `is given twice`, `has one click action`, `shows one of` | An action is repeated, or two click actions (`run`, `url`, …) or two of `head`, `flat-head`, `sprite` and `lang` meet in one segment |
+| `names the atlas of a sprite` | `atlas:` stands in a segment without `sprite:` |
 | `Invalid … value`, `Invalid page`, `Invalid phase` | A fixed color, style, shadow, page number or phase isn't valid, for example `color:#f00-#00f` |
 | `Unknown transform step`, `Invalid transform limit` | A step of `transform:` is misspelled, or `max:` isn't a number above zero |
 | `needs ==`, `joined with \|\|`, `Values joined with \|` | A single `=` or `\|` in a condition, or a list of values after `<`, `>`, `<=` or `>=` |
@@ -161,8 +166,8 @@ GikyMessage refuses to load a message with a mistake in it, and the error says w
 | `The if action without a value` | `if` alone stands in a segment without placeholders |
 | `action list of a segment is not closed`, `closing quote` | A `)` or a quote is missing, or text follows a closing quote |
 | `Invalid click value` | A fixed link or page number isn't valid, for example `url:example com` or `page:0` |
-| `Invalid head name` | A fixed player name in `head:` can't belong to a player |
-| `Invalid font key`, `Invalid sprite key` | A key has upper-case letters, spaces or other characters that keys can't have |
+| `Invalid head` | A fixed value of `head:` or `flat-head:` names no head, such as `head:Steve Jobs` |
+| `Invalid font key`, `Invalid sprite key`, `Invalid atlas key` | A key has upper-case letters, spaces or other characters that keys can't have |
 | `… need Adventure 4.xx or newer` | The server's Adventure is too old for a feature the message uses |
 
 Fix the part of the message it names, or update the server.

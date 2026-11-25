@@ -75,6 +75,23 @@ case "prefix" -> (player, value) -> value.component(prefixOf(player), LEGACY); /
 Keep the parser in a constant. A binding parses the string again only when the string or the parser
 changes, and a lambda created on every call counts as a new parser.
 
+### Player skins
+
+A [head](segments.md#what-head-takes) by name shows the skin Mojang has for that name, not a skin set
+on the server, for example by SkinsRestorer. Report the head itself instead: on Paper, a player
+gives its skin as the server has it.
+
+```java
+case "skin" -> (player, value) -> value.component(Component.object(ObjectContents.playerHead(player)));
+```
+
+```yaml
+join: '[&8?](head:{skin}) &f{player}&7 joined the game'
+```
+
+`head:` and `flat-head:` keep the skin of such a head, and `{skin}` alone in the text shows it as
+well. Heads need Adventure 4.25 or newer.
+
 ### PlaceholderAPI as a fallback
 
 A factory can hand every name it doesn't know to
@@ -220,7 +237,7 @@ An empty list means `render()` always returns the same component.
 ## Errors
 
 **While compiling**, `Text.of` throws `TextFormatException` when a message has a mistake: an
-unknown or repeated action, an invalid fixed value such as a link, a color or a head name, branches
+unknown or repeated action, an invalid fixed value such as a link, a color or a head, branches
 that don't match their conditions, or a feature the server's Adventure doesn't have
 ([the full list](troubleshooting.md#the-plugin-reports-textformatexception)). The message names
 the problem. Catch it when loading, so that one broken line doesn't stop the whole plugin:
@@ -250,7 +267,7 @@ clear `TextFormatException` if the server's Adventure is older:
 |---|---|---|
 | [`lang:` translations](translations.md) | 4.13 or newer | 1.19.4 or newer for the backup text |
 | [`$#` shadow colors](colors.md#text-shadow), `shadow:`, `force-shadow:`, [shadow gradients](gradients.md#shadow-gradients) | 4.18 or newer | 1.21.4 or newer |
-| [`head:` and `sprite:`](segments.md#player-heads-and-sprites) | 4.25 or newer | 1.21.9 or newer |
+| [`head:`, `flat-head:` and `sprite:`](segments.md#player-heads-and-sprites) | 4.25 or newer | 1.21.9 or newer |
 
 ## Adding it to a project
 

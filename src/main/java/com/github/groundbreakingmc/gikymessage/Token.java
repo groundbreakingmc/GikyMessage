@@ -965,8 +965,11 @@ interface Token {
 
         // These factories keep Adventure's object types, absent before 4.25, out of the
         // compiler: it must load on an older Adventure for templates that use no objects.
-        static Obj head(String profileName, Style style) {
-            return new Obj(ObjectContents.playerHead(profileName), style);
+        // A value that names no head is rejected.
+        static Obj head(String value, Style style) {
+            final ObjectContents head = Heads.fromValue(value);
+            if (head == null) throw new IllegalArgumentException("No head is named " + value);
+            return new Obj(head, style);
         }
 
         // Without an atlas, the sprite is taken from the blocks atlas.
@@ -990,7 +993,7 @@ interface Token {
         private final String[] staticParts;
         private final int[] placeholderIndices;
         private final Style style;
-        // The segment's own text, rendered when Adventure rejects the name.
+        // The segment's own text, rendered when the value names no head.
         private final Token fallback;
 
         ObjDyn(String[] staticParts, int[] placeholderIndices, Style style, Token fallback) {
@@ -1002,19 +1005,15 @@ interface Token {
 
         @Override
         public Component render(Object[] placeholders, long[] numbers) {
-            final String profileName = buildText(
-                    this.staticParts,
-                    this.placeholderIndices,
-                    placeholders, numbers
-            );
-            final ObjectContents head;
-            try {
-                head = ObjectContents.playerHead(profileName);
-            } catch (IllegalArgumentException rejected) {
-                // Newer Adventure rejects names that no player can have, such as ones with
-                // spaces. A placeholder value must not fail the render: the segment stays text.
-                return this.fallback.render(placeholders, numbers);
+            // A sole placeholder may report a head itself, such as the skin of a player.
+            ObjectContents head = this.staticParts.length == 0 && this.placeholderIndices.length == 1
+                    ? Heads.fromComponent(placeholders[this.placeholderIndices[0]])
+                    : null;
+            if (head == null) {
+                head = Heads.fromValue(buildText(this.staticParts, this.placeholderIndices, placeholders, numbers));
             }
+            // A placeholder value must not fail the render: the segment stays text.
+            if (head == null) return this.fallback.render(placeholders, numbers);
             final Component component = Component.object(head);
             return this.style.isEmpty() ? component : component.style(this.style);
         }

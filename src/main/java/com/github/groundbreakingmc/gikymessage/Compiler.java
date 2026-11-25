@@ -976,21 +976,17 @@ final class Compiler {
 
         Token contentToken;
 
-        if ((selectedContentType == ACTION_HEAD || selectedContentType == ACTION_SPRITE)
-                && !Platform.OBJECT_COMPONENTS) {
+        final boolean head = selectedContentType == ACTION_HEAD;
+        if ((head || selectedContentType == ACTION_SPRITE) && !Platform.OBJECT_COMPONENTS) {
             throw unsupported("Head and sprite objects", "4.25");
         }
 
         // Transforms rewrite the segment's text before a translation or a gradient uses it.
         final Transforms transforms = transformValue == null ? null : Transforms.parse(transformValue);
 
-        if (selectedContentType == ACTION_HEAD) {
+        if (head) {
             if (selectedContentDynamic) {
-                final DynamicValue dynamicHead = parseDynamicValue(
-                        selectedContentValue,
-                        placeholders
-                );
-
+                final DynamicValue dynamicHead = parseDynamicValue(selectedContentValue, placeholders);
                 contentToken = new Token.ObjDyn(
                         dynamicHead.staticParts,
                         dynamicHead.placeholderIndices,
@@ -999,13 +995,10 @@ final class Compiler {
                 );
             } else {
                 try {
-                    contentToken = Token.Obj.head(
-                            selectedContentValue,
-                            contentStyle
-                    );
+                    contentToken = Token.Obj.head(selectedContentValue, contentStyle);
                 } catch (IllegalArgumentException rejected) {
-                    // Like an invalid sprite key, a static name that Adventure rejects is a template error.
-                    throw new TextFormatException("Invalid head name: " + selectedContentValue, rejected);
+                    // Like an invalid sprite key, a fixed value that names no head is a template error.
+                    throw new TextFormatException("Invalid head: " + selectedContentValue, rejected);
                 }
             }
         } else if (selectedContentType == ACTION_SPRITE) {

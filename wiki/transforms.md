@@ -31,7 +31,7 @@ To use several steps, put them in quotes, separated by spaces. They run from lef
 ## Real-life examples
 
 ```text
-[&6&l{server}]  &7Online: &f[{online}](transform:compact)
+&6&l{server}  &7Online: &f[{online}](transform:compact)
 &7Top: &f[{player}](transform:max:8)&7 — &e[{kills}](transform:compact) kills
 [&b{rank}](transform:smallcaps) &f{player}
 ```
@@ -61,7 +61,8 @@ shortened: `1234567 coins and 2000 gems` → `1.2M coins and 2K gems`.
 - `smallcaps` changes only the Latin letters `a`–`z`; Cyrillic and other letters, digits and symbols
   stay as they are. The letter `x` has no small capital and stays `x`.
 - `max` counts characters in the whole segment, colors aside, and doesn't add `…`.
-- Unknown step names are ignored, as are `max:0` and `max:` with something other than a number.
+- An unknown step name stops the message from loading with an error, and so do `max:0` and `max:`
+  with something other than a number.
 - Transforms run before a [gradient](gradients.md) and a [translation](translations.md), so
   `[{name}](transform:upper, color:#ff5555-#5555ff)` colors the upper-case text.
 

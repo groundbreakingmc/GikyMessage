@@ -23,7 +23,8 @@ such as `#ff5555` or `&#ff5555`, a code such as `c` or `&c`, or a name such as `
 
 ![A bold rainbow and a gold-to-yellow title](images/en/grad-stops.svg)
 
-Put no spaces around `-`. If the list isn't valid, the segment keeps the colors it had.
+Put no spaces around `-`. A list that isn't valid stops the message from loading with an error; one
+from a placeholder leaves the segment with the colors it had.
 
 A gradient sets only the colors: `[&lRAINBOW SALE](color:…)` is bold and multicolored.
 

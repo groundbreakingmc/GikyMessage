@@ -6,7 +6,7 @@ Conditions show a [segment](segments.md) only in some cases: a clan tag only for
 a VIP badge only for VIPs, "online" or "offline" depending on the status.
 
 ```text
-[&8\[&6{clan}&8\] ](if:{clan})&f{player}
+[&8[&6{clan}&8] ](if)&f{player}
 ```
 
 ![With a clan the tag \[Knights\] is shown before the name; without a clan only the name is
@@ -18,7 +18,7 @@ shown](images/en/cond-intro.svg)
 shows it while the value is empty:
 
 ```text
-[&8\[&6{clan}&8\] ](if:{clan})&f{player}
+[&8[&6{clan}&8] ](if:{clan})&f{player}
 &f{player}[ &7(no clan)](unless:{clan})
 ```
 
@@ -31,12 +31,25 @@ A value made only of spaces counts as empty. A hidden segment leaves nothing beh
 spaces that belong to it **inside** the brackets, as in `[… ](if:…)` above; otherwise an empty clan
 leaves a stray space before the name.
 
+### `if` alone
+
+`if` without a value shows the segment while every placeholder inside it has text. It saves writing
+the placeholder twice:
+
+```text
+[&8[&6{clan}&8] ](if)&f{player}
+[&7{city}, {country}](if)
+```
+
+The second line is shown only when both `{city}` and `{country}` are set. A segment without
+placeholders has nothing to check, so `[VIP](if)` is an error.
+
 ## Compare: `==` and `!=`
 
 A condition can compare two values, or a value with fixed text:
 
 ```text
-[&6\[VIP\] ](if:{group}==vip)&f{player}
+[&6[VIP] ](if:{group}==vip)&f{player}
 [&7(away) ](if:{status}!=online)&f{player}
 ```
 
@@ -45,6 +58,19 @@ online](images/en/cond-compare.svg)
 
 Spaces around the values don't matter. Upper and lower case do: `VIP` isn't the same as `vip`. Two
 numbers are compared by value, so `10.0` equals `10`.
+
+## Several values: `==a|b`
+
+After `==` and `!=` you can list several values joined by `|`. `==` holds when the value is any of
+them, `!=` when it is none of them:
+
+```text
+[&c[Staff] ](if:{group}==owner|admin|mod)&f{player}
+[&7[Player] ](if:{group}!=owner|admin|mod)&f{player}
+```
+
+Spaces around `|` don't matter. A list only goes after `==` or `!=`: `{level}>=10|20` is an error.
+To compare with a value that holds a `|`, write `\|`: `if:{tag}==a\|b`.
 
 ## Otherwise: `|`
 
@@ -66,6 +92,16 @@ holds:
 ```
 
 ![Owner, Admin, Moderator and Player shown for four different groups](images/en/cond-ranks.svg)
+
+A segment with three conditions has three branches, or four with the fallback; any other number of
+branches is an error. Lists of values work here as well:
+`[&cStaff|&6VIP|&7Player](if:{group}==owner|admin, if:{group}==vip|mvp)`.
+
+`if` without a value checks the placeholders of its own branch:
+
+```text
+[&6{clan}|&7no clan](if)
+```
 
 The other actions of the segment apply to whichever branch is shown, so `[A|B](if:{x}, run:/cmd)`
 runs `/cmd` in both cases.
@@ -89,8 +125,8 @@ an empty value or `1,000`, the comparison doesn't hold.
 `&&` means "and", `||` means "or":
 
 ```text
-[&6\[VIP\] ](if:{group}==vip || {group}==mvp)&f{player}
-[&a\[Claim\]](if:{level}>=10 && {claimed}!=yes, run:/reward claim)
+[&6[VIP] ](if:{vip} || {group}==mvp)&f{player}
+[&a[Claim]](if:{level}>=10 && {claimed}!=yes, run:/reward claim)
 ```
 
 `&&` binds tighter, so `{a} || {b} && {c}` means "a, or both b and c". There are no parentheses; for
@@ -109,11 +145,11 @@ more complex logic, put a segment inside a segment.
 For example, a VIP badge that disappears while the player is vanished:
 
 ```text
-[&6\[VIP\] ](if:{vip}, unless:{vanished})&f{player}
+[&6[VIP] ](if:{vip}, unless:{vanished})&f{player}
 ```
 
-Without branches, a segment uses only its **last** `if` and its last `unless`, so
-`[…](if:{a}, if:{b})` checks just `{b}`. Join them with `&&` instead.
+Without branches, a segment has one `if` and one `unless`: `[…](if:{a}, if:{b})` is an error. Join
+them with `&&` instead.
 
 ## Writing rules
 
@@ -124,8 +160,8 @@ Without branches, a segment uses only its **last** `if` and its last `unless`, s
 - A placeholder that the plugin doesn't know stays `{name}`, which is text, so `if:{unknown}` always
   holds.
 - Operators are read from the message, never from values: a value like `x || y` is just text.
-- Equality takes two signs, `==`. A single `=` is ordinary text, so `if:{group}=vip` compares
-  nothing and always holds.
+- Equality takes two signs, `==`. A single `=` is an error, and so is a single `|` outside a list of
+  values: conditions are joined with `||`.
 
 ## For developers
 

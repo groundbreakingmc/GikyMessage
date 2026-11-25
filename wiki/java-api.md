@@ -14,7 +14,7 @@ Most plugins keep all messages in one file and share one set of placeholders bet
 
 ```yaml
 # messages.yml
-join: '&8\[&a+&8\] &7{player} joined from &f{world}'
+join: '&8[&a+&8] &7{player} joined from &f{world}'
 ping: '&7Your ping: [&a{ping} ms|&e{ping} ms|&c{ping} ms](if:{ping}<100, if:{ping}<250)'
 ```
 
@@ -219,10 +219,11 @@ An empty list means `render()` always returns the same component.
 
 ## Errors
 
-**While compiling**, `Text.of` throws `TextFormatException` when a message can't work: a fixed link
-that isn't a valid address, an invalid head name or key, or a feature the server's Adventure doesn't
-have. The message names the problem. Catch it when loading, so that one broken line doesn't stop the
-whole plugin:
+**While compiling**, `Text.of` throws `TextFormatException` when a message has a mistake: an
+unknown or repeated action, an invalid fixed value such as a link, a color or a head name, branches
+that don't match their conditions, or a feature the server's Adventure doesn't have
+([the full list](troubleshooting.md#the-plugin-reports-textformatexception)). The message names
+the problem. Catch it when loading, so that one broken line doesn't stop the whole plugin:
 
 ```java
 Text<Player> load(ConfigurationSection config, String path) {

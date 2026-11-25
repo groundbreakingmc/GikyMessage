@@ -10,7 +10,7 @@ Find the symptom, then the cause and the fix.
   appear](#a-gradient-doesnt-appear) · [a custom shadow isn't
   visible](#a-custom-shadow-isnt-visible)
 - **Text:** [`{player}` instead of the name](#the-message-shows-player-instead-of-the-name) ·
-  [square brackets disappear](#square-brackets-disappear) · [a number or a price
+  [text in brackets is an error](#text-in-brackets-is-an-error) · [a number or a price
   disappears](#a-number-or-a-price-disappears) · [`&c` in a value isn't a
   color](#c-in-a-value-shows-up-as-text) · [an extra
   space](#theres-an-extra-space-when-a-value-is-empty) · [a number comparison never
@@ -39,8 +39,9 @@ as text.
 
 ### A gradient doesn't appear
 
-**Cause:** the color list isn't valid: it has fewer than two colors, a short hex code such as
-`#f55`, or spaces around `-`. Or the letters have colors of their own: `color:` keeps them.
+**Cause:** the letters have colors of their own: `color:` keeps them. Or the colors come from a
+placeholder whose value isn't a valid list: it has fewer than two colors, a short hex code such as
+`#f55`, or spaces around `-`. A list written in the message itself is checked when it loads.
 
 **Fix:** join full colors with `-`: `color:#ff5555-#5555ff` or `color:c-9`. To color every letter,
 use `force-color:`. [More](gradients.md#choosing-colors).
@@ -64,11 +65,13 @@ case-sensitive, so `{Player}` isn't `{player}`.
 **Fix:** check the spelling against the plugin's list of placeholders. The literal `{player}` is
 there on purpose, so that typos are easy to see.
 
-### Square brackets disappear
+### Text in brackets is an error
 
-**Cause:** `[` always starts a segment, so `[VIP]` becomes a segment with the text `VIP`.
+**Cause:** brackets with `(` right after them make a segment, so in `[1](see the rules)` the words
+`see the rules` are read as an action, and the message fails to load with `Unknown action`.
 
-**Fix:** write `\[VIP\]`. [More](escapes.md).
+**Fix:** put a space before `(`, or escape the brackets: `\[1\](see the rules)`.
+[More](escapes.md).
 
 ### A number or a price disappears
 
@@ -115,12 +118,11 @@ way.
 
 Check these in order:
 
-1. **One click per segment.** With two click actions only one is used, `run` before the others.
-2. **Permission.** `run:` runs the command as the player, who needs permission for it.
-3. **The link.** `url:` needs a full address with `https://`. A fixed link that isn't a valid
+1. **Permission.** `run:` runs the command as the player, who needs permission for it.
+2. **The link.** A link without a scheme opens over `https://`. A fixed link that isn't a valid
    address stops the message from loading; a link from a placeholder that isn't valid is simply left
    out.
-4. **A comma.** `run:/say Hello, world` ends at the comma. Put such values in quotes:
+3. **A comma.** `run:/say Hello, world` ends at the comma. Put such values in quotes:
    `run:"/say Hello, world"`.
 
 ### A player head isn't shown
@@ -136,22 +138,34 @@ segment shows its text instead.
 ### The config doesn't load: YAML error
 
 **Cause:** the message is in double quotes, where YAML reads `\` as the start of [its own
-escapes](https://yaml.org/spec/1.2.2/#57-escaped-characters) and doesn't accept `\[`; or an
+escapes](https://yaml.org/spec/1.2.2/#57-escaped-characters) and doesn't accept `\$`; or an
 apostrophe ends a [single-quoted](https://yaml.org/spec/1.2.2/#732-single-quoted-style) message
 early.
 
-**Fix:** use single quotes and write apostrophes twice: `'&7Don''t \[forget\]'`.
+**Fix:** use single quotes and write apostrophes twice: `'&7Don''t pay \$100000'`.
 [More](escapes.md#yaml-use-single-quotes).
 
 ### The plugin reports `TextFormatException`
 
-GikyMessage refuses to load a message that can't work, and the error says why:
+GikyMessage refuses to load a message with a mistake in it, and the error says what it is:
 
 | Message contains | Meaning |
 |---|---|
+| `Unknown action` | An action name is misspelled, such as `RUN:` or `tooltip:`, or text in brackets stands right before `(` |
+| `needs a value`, `has an empty value` | An action without a value that needs one, such as `show`, or an empty one: `show:`, `font:""` |
+| `is given twice`, `has one click action`, `shows one of` | An action is repeated, or two click actions (`run`, `url`, …) or two of `head`, `sprite` and `lang` meet in one segment |
+| `Invalid … value`, `Invalid page`, `Invalid phase` | A fixed color, style, shadow, page number or phase isn't valid, for example `color:#f00-#00f` |
+| `Unknown transform step`, `Invalid transform limit` | A step of `transform:` is misspelled, or `max:` isn't a number above zero |
+| `needs ==`, `joined with \|\|`, `Values joined with \|` | A single `=` or `\|` in a condition, or a list of values after `<`, `>`, `<=` or `>=` |
+| `conditions takes` | A segment with conditions has more or fewer branches than they choose from |
+| `The if action without a value` | `if` alone stands in a segment without placeholders |
+| `action list of a segment is not closed`, `closing quote` | A `)` or a quote is missing, or text follows a closing quote |
 | `Invalid click value` | A fixed link or page number isn't valid, for example `url:example com` or `page:0` |
 | `Invalid head name` | A fixed player name in `head:` can't belong to a player |
 | `Invalid font key`, `Invalid sprite key` | A key has upper-case letters, spaces or other characters that keys can't have |
 | `… need Adventure 4.xx or newer` | The server's Adventure is too old for a feature the message uses |
 
 Fix the part of the message it names, or update the server.
+
+Only what the message itself says is checked. A value from a placeholder never stops a message: a
+color, a link or a head from a placeholder that isn't valid is left out, and the rest is shown.

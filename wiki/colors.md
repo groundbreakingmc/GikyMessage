@@ -76,20 +76,21 @@ code ends styles, so `&c&l` gives bold red, while `&l&c` gives plain red.
 A color code ends bold, italic and every other style, as [classic `§`
 codes](https://minecraft.wiki/w/Formatting_codes#Java_Edition) do. That's true for `&0`–`&f`,
 `&#rrggbb` and a bare `#rrggbb`: the text after them is regular, in the new color. To end a style
-without a new color, use `&r`, or keep the style inside square brackets:
+without a new color, use `&r`, or keep the style inside a segment without actions, `[…]()`:
 
 ```text
 &f&lSkyCraft &7— survival server
 &f&lSkyCraft&r &7— survival server
-[&f&lSkyCraft] &7— survival server
+[&f&lSkyCraft]() &7— survival server
 ```
 
 ![All three lines look the same: only SkyCraft is bold](images/en/colors-reset.svg)
 
 In the first line `&7` ends the bold. In the second `&r` ends it and resets the text to plain white,
-then `&7` makes it gray. The third one keeps the style inside the brackets: after `]` the text
+then `&7` makes it gray. The third one keeps the style inside the segment: after `]()` the text
 continues in the color and style it had before `[`. That's handy when the text after the styled part
-has no color code of its own, as in `&a[&lSkyCraft] welcomes you`.
+has no color code of its own, as in `&a[&lSkyCraft]() welcomes you`. Brackets without `()` are just
+text.
 
 ## Text shadow
 
@@ -162,8 +163,9 @@ insert, such as a colored prefix or a highlighted mention, stay as they are:
 &a[&bText](color:red)       Text stays aqua
 ```
 
-`reset` in `style:` resets the shadow as well. If the value isn't valid — for example, the
-placeholder is empty — the segment keeps the look it had before it. When a segment has several,
+`reset` in `style:` resets the shadow as well. If a value from a placeholder isn't valid — for
+example, it's empty — the segment keeps the look it had before it. A fixed value that isn't valid
+stops the message from loading with an error. When a segment has several,
 `color` wins over the color in `style`, and `shadow` over its shadow.
 
 ### Overriding everything: `force-color`, `force-style`, `force-shadow`

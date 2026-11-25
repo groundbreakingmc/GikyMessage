@@ -14,11 +14,13 @@ part does:
 /spawn](images/en/seg-intro.svg)
 
 Actions are `name:value` pairs separated by commas. Everything you set inside the brackets — the
-actions and the colors — applies to that part only.
+actions and the colors — applies to that part only. Brackets without parentheses right after them
+are ordinary text, so `[VIP]` shows as it is written.
 
 **On this page:** [clicks](#click-actions) · [tooltips](#tooltips-show) ·
-[shift-click](#shift-click-insert) · [combining](#several-actions-at-once) ·
-[nesting](#a-segment-inside-a-segment) · [brackets without actions](#brackets-without-actions) ·
+[shift-click](#shift-click-insert) · [combining](#several-actions-at-once) · [actions without a
+value](#actions-without-a-value) · [nesting](#a-segment-inside-a-segment) · [brackets as
+text](#brackets-as-text) ·
 [heads and sprites](#player-heads-and-sprites) · [fonts](#fonts) · [rules](#writing-rules) · [all
 actions](#all-actions)
 
@@ -29,7 +31,7 @@ A segment reacts to a click in one of these ways.
 ### `run:` — run a command
 
 ```text
-&7Your daily reward is ready! [&a\[Claim\]](run:/reward daily)
+&7Your daily reward is ready! [&a[Claim]](run:/reward daily)
 ```
 
 ![A green \[Claim\] button that runs /reward daily](images/en/seg-run.svg)
@@ -40,7 +42,7 @@ it](https://minecraft.wiki/w/Text_component_format#run_command), so they need pe
 ### `suggest:` — type a command into the chat box
 
 ```text
-&7Reply to &f{player}&7: [&b\[Message\]](suggest:/msg {player} )
+&7Reply to &f{player}&7: [&b[Message]](suggest:/msg {player} )
 ```
 
 ![A \[Message\] button that puts '/msg Alex ' into the chat box](images/en/seg-suggest.svg)
@@ -57,15 +59,18 @@ are kept here, so the player can start typing right away.
 ![An underlined blue Discord link](images/en/seg-url.svg)
 
 The game [asks the player to confirm](https://minecraft.wiki/w/Text_component_format#open_url)
-before opening the link. Always write the full address, starting with `https://`.
+before opening the link. A link without a scheme, like `discord.gg/example`, opens over `https://`.
 
 ### `copy:` — copy text
 
 ```text
-&7Server address: [&e&nplay.example.com](copy:play.example.com, show:&7Click to copy)
+&7Server address: [&e&nplay.example.com](copy, show:&7Click to copy)
 ```
 
 ![The server address; a click copies it](images/en/seg-copy.svg)
+
+`copy` without a value copies the text of the segment, see [actions without a
+value](#actions-without-a-value).
 
 ### `page:` — turn a book page
 
@@ -89,7 +94,7 @@ format, placeholders included, and `\n` starts a new line in it:
 > a backslash: `\"`.
 >
 > ```text
-> [&e\[?\]](show:"&6How to play\n&7Mine ores, sell them, buy upgrades")
+> [&e[?]](show:"&6How to play\n&7Mine ores, sell them, buy upgrades")
 > ```
 
 ## Shift-click: `insert:`
@@ -100,7 +105,7 @@ format, placeholders included, and `\n` starts a new line in it:
 &7Coordinates: [&f120 64 -35](insert:120 64 -35, show:&7Shift+click to insert)
 ```
 
-It takes fixed text only, without placeholders, and it can be combined with any click action.
+It can be combined with any click action.
 
 ## Several actions at once
 
@@ -110,8 +115,24 @@ A segment can have one click action, a tooltip and `insert` together:
 [&b{player}](suggest:/msg {player} , show:&7Click to message &f{player})
 ```
 
-If you give a segment two click actions, it uses only one of them: `run` first, then `suggest`,
-`url`, `copy` and `page`.
+A segment has one click action: two of them, such as `run` and `url`, are an error. Each action is
+given once, so `show:a, show:b` is an error too.
+
+## Actions without a value
+
+`run`, `suggest`, `url`, `copy`, `insert` and `head` can go without a value. Then they take the
+text of the segment as the player reads it, without color codes:
+
+```text
+[&e&nplay.example.com](copy)       copies play.example.com
+[&e/spawn](suggest, show:&7Teleport to spawn)
+[&9&ndiscord.gg/example](url)      opens https://discord.gg/example
+[{player}](head)                   the player's head, or the name if there is no head
+```
+
+Placeholders in the text are read as in any value, so `[&b{player}](suggest)` puts the player's
+name into the chat box. `if` without a value checks the placeholders of its segment, see
+[Conditions](conditions.md#if-alone).
 
 ## A segment inside a segment
 
@@ -124,16 +145,26 @@ segment keeps the outer actions:
 
 Here the whole line shows a tooltip, and only the word "rules" opens a link.
 
-## Brackets without actions
+## Brackets as text
 
-Brackets with nothing after them simply keep a style inside. After `]` the text goes on in the color
-and style it had before `[`:
+Brackets are a segment only when parentheses follow `]` at once. Any other bracket is text, and the
+codes inside it work as anywhere in the text:
 
 ```text
-&7The [&c&lSALE] &7ends today.
+&8[&6VIP&8] &f{player}
+[&a[Claim]](run:/reward daily)
+```
+
+Empty parentheses make a segment without actions. It keeps a style inside: after `]` the text goes
+on in the color and style it had before `[`:
+
+```text
+&7The [&c&lSALE]() &7ends today.
 ```
 
 ![SALE in bold red, the rest in regular gray](images/en/seg-scope.svg)
+
+To show text in brackets right before `(`, escape the brackets: `\[1\](see the rules)`.
 
 ## Player heads and sprites
 
@@ -153,7 +184,7 @@ balance](images/en/seg-head.svg)
 The text inside the brackets is a backup. If a placeholder gives a name that can't belong to a
 player, such as one with spaces or non-Latin letters, the segment shows its text instead of a head.
 A fixed name that isn't valid, as in `head:Steve Jobs`, stops the message from loading with an
-error.
+error. `[{player}](head)` takes the name from the text of the segment, which is also the backup.
 
 Sprites come from the game's [block atlas](https://minecraft.wiki/w/Atlas#List_of_atlases). It
 already holds every texture in a resource pack's `textures/block/` folders, so
@@ -184,12 +215,12 @@ The font name is fixed text; placeholders don't work here.
 - Separate actions with commas. Spaces around names, colons and commas are ignored —
   `run: /spawn , show: hi` works — except at the end of a `suggest:` value, where they're kept on
   purpose.
-- Action names are lower case. `RUN:` isn't recognized, and unknown actions are ignored without an
-  error.
+- Action names are lower case. An unknown action, such as `RUN:`, stops the message from loading
+  with an error, and so do an empty value and an action given twice.
 - Put values that contain a comma or a closing parenthesis in quotes, `"…"` or `'…'`:
   `show:"Spawn (safe zone)"`. Inside them only a quote needs a backslash: `\"`.
-- `[` always opens a segment. To show a bracket as text, write `\[` and `\]`
-  ([Escaping](escapes.md)).
+- `[` opens a segment only when its `]` is followed by `(`; other brackets are text. An action list
+  without its closing `)` is an error ([Escaping](escapes.md)).
 
 ## All actions
 
@@ -201,7 +232,7 @@ The font name is fixed text; placeholders don't work here.
 | `copy:text` | Copies text on click | ✅ | [↑](#copy--copy-text) |
 | `page:2` | Turns a book page on click | — | [↑](#page--turn-a-book-page) |
 | `show:text` | Shows a tooltip | ✅ | [↑](#tooltips-show) |
-| `insert:text` | Inserts text on Shift+click | — | [↑](#shift-click-insert) |
+| `insert:text` | Inserts text on Shift+click | ✅ | [↑](#shift-click-insert) |
 | `head:name` | Shows a player's head | ✅ | [↑](#player-heads-and-sprites) |
 | `sprite:key` | Shows a texture | — | [↑](#player-heads-and-sprites) |
 | `font:key` | Uses another font | — | [↑](#fonts) |
@@ -211,6 +242,9 @@ The font name is fixed text; placeholders don't work here.
 | `if:…`, `unless:…` | Shows it only when a condition holds | ✅ | [Conditions](conditions.md) |
 | `lang:key` | Translates it to each player's language | ✅ | [Translations](translations.md) |
 | `transform:…` | Changes its text: case, numbers, length | — | [Transforms](transforms.md) |
+
+`run`, `suggest`, `url`, `copy`, `insert`, `head` and `if` also work [without a
+value](#actions-without-a-value).
 
 ---
 

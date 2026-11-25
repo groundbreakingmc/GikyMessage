@@ -15,8 +15,8 @@ The whole format on one page. Each heading links to the full page.
 | `$#000000`, `$#000000:80`, `$#000000:00` | Shadow color, with transparency, no shadow *(1.21.4+)* |
 
 A color code ends styles and the shadow, so write the color first: `&6&l` is bold gold,
-`&f$#ff5555` is white with a red shadow. `&r` resets to plain text; brackets keep a style inside
-them: `&a[&lTitle] rest`.
+`&f$#ff5555` is white with a red shadow. `&r` resets to plain text; a segment without actions keeps
+a style inside it: `&a[&lTitle]() rest`.
 
 `#` or `$` followed by six hex digits is always a code. To show such text, as in a ticket number or
 a price, put a backslash in front: `\#123456`, `\$100000`.
@@ -34,13 +34,14 @@ Values are shown exactly as they are: `&c` inside a value isn't a color.
 ## [Segments](segments.md)
 
 `[text](action:value, action:value)` — `text` gets the actions; its style stays inside the brackets.
+Brackets without `(` right after them are plain text: `&8[&6VIP&8]`.
 
 | Action | Does |
 |---|---|
 | `run:/spawn` | Runs a command on click |
 | `suggest:/msg Steve ` | Types text into the chat box on click |
-| `url:https://example.com` | Opens a link on click |
-| `copy:play.example.com` | Copies text on click |
+| `url:https://example.com`, `url:example.com` | Opens a link on click, over `https://` without a scheme |
+| `copy:play.example.com`, `[play.example.com](copy)` | Copies text on click; without a value, the segment's text |
 | `page:2` | Turns a book page on click |
 | `show:&7Tooltip\nSecond line` | Tooltip |
 | `insert:text` | Inserts text on Shift+click |
@@ -50,21 +51,24 @@ Values are shown exactly as they are: `&c` inside a value isn't a color.
 | `color:red`, `style:"gold bold $#000000"`, `shadow:#000000:80` | Color, style and shadow where the segment's text sets none |
 | `force-color:red`, `force-style:"gold bold"`, `force-shadow:none` | The same, over everything inside the segment |
 | `color:#ff5555-#5555ff`, `shadow:#000000-#333333`, `phase:0.5` | [Gradient](gradients.md) of colors or shadows, shifted along the text |
-| `if:{clan}`, `unless:{clan}`, `if:{group}==vip`, `if:{level}>=10` | [Conditions](conditions.md) |
+| `if:{clan}`, `if`, `unless:{clan}`, `if:{group}==vip\|mvp`, `if:{level}>=10` | [Conditions](conditions.md) |
 | `lang:item.minecraft.diamond` | [Translation](translations.md) to the player's language |
 | `transform:compact`, `transform:"upper max:10"` | [Transforms](transforms.md) |
 
 - Separate actions with commas; quote values that contain a comma or `)`: `run:"/say a, b"`.
 - Inside quotes write `\"` for a quote; `\n` and the other escapes work as everywhere.
-- One click action per segment. Unknown actions are ignored.
+- `run`, `suggest`, `url`, `copy`, `insert` and `head` without a value take the segment's text.
+- One click action per segment, each action once. An unknown action, an empty value or a mistake
+  in a fixed value stops the message from loading with an error.
 
 ## [Conditions](conditions.md)
 
 | Write | Shown |
 |---|---|
-| `[{clan} ](if:{clan})` | While `{clan}` has text |
+| `[{clan} ](if:{clan})`, `[{clan} ](if)` | While `{clan}` has text; `if` alone checks every placeholder inside |
 | `[no clan](unless:{clan})` | While `{clan}` is empty |
 | `[VIP](if:{group}==vip)`, `(if:{group}!=vip)` | When the values are equal / different |
+| `(if:{group}==owner\|admin)`, `(if:{group}!=owner\|admin)` | When the value is one of them / none of them |
 | `[Pro](if:{level}>=10)`, also `>` `<` `<=` | When the number is at least 10 |
 | `(if:{a} && {b})`, `(if:{a} \|\| {b})` | When both hold / either holds |
 | `[Yes\|No](if:{x})` | First branch if the condition holds, otherwise the second |
@@ -80,7 +84,7 @@ Keep spaces inside a hidden segment: `[{clan} ](if:{clan}){player}`.
 
 | Write | Get |
 |---|---|
-| `\[` `\]` `\{` `\}` `\\` | `[` `]` `{` `}` `\` |
+| `\[` `\]` `\{` `\}` `\\` | `[` `]` `{` `}` `\`; brackets need it only right before `(` |
 | `\n` | Line break |
 | `\\|` | `\|` inside a segment with a condition |
 | `\&` `\#` `\$` | `&` `#` `$` where they would start a code: `R\&D`, `\$100000` |
@@ -88,7 +92,7 @@ Keep spaces inside a hidden segment: `[{clan} ](if:{clan}){player}`.
 ## YAML
 
 ```yaml
-message: '&8\[&6VIP&8\] &7Don''t forget to vote!'   # single quotes; '' for an apostrophe
+message: '&8[&6VIP&8] &7Don''t forget to vote!'   # single quotes; '' for an apostrophe
 ```
 
 [Single quotes](https://yaml.org/spec/1.2.2/#732-single-quoted-style) keep backslashes as they are.

@@ -35,16 +35,7 @@ regular again:
 
 ![Only SkyCraft is bold; the rest is green and regular](images/en/qs-bold.svg)
 
-Write the color first, `&6&l`: in `&l&6` the color would end the bold right away. Square brackets do
-the same job and are handy when the rest of the line has no color code of its own: a style written
-inside them stays inside them.
-
-```text
-&aWelcome to [&6&lSkyCraft], have fun!
-```
-
-After the closing bracket the text is green and regular again. Brackets have another job too, as
-you'll see in step 4.
+Write the color first, `&6&l`: in `&l&6` the color would end the bold right away.
 
 ## 3. Add the player's name
 
@@ -52,7 +43,7 @@ Now swap "have fun" for the player's name. The plugin fills in placeholders, the
 braces, at the moment it sends the message:
 
 ```text
-&aWelcome to [&6&lSkyCraft], &f{player}&a!
+&aWelcome to &6&lSkyCraft&a, &f{player}&a!
 ```
 
 ![Welcome to SkyCraft, Steve!](images/en/qs-placeholder.svg)
@@ -66,7 +57,7 @@ Square brackets mark a part of the message, and parentheses right after them say
 when someone clicks it:
 
 ```text
-&aWelcome to [&6&lSkyCraft], &f{player}&a! [&e&nRead the rules](run:/rules)
+&aWelcome to &6&lSkyCraft&a, &f{player}&a! [&e&nRead the rules](run:/rules)
 ```
 
 ![An underlined yellow 'Read the rules' that runs /rules when clicked](images/en/qs-click.svg)
@@ -79,7 +70,7 @@ into the chat box for the player to finish — they're all in [Segments](segment
 Add `show:` after a comma, and a tooltip appears when the mouse is over the link:
 
 ```text
-&aWelcome to [&6&lSkyCraft], &f{player}&a! [&e&nRead the rules](run:/rules, show:&7Click to open the rules)
+&aWelcome to &6&lSkyCraft&a, &f{player}&a! [&e&nRead the rules](run:/rules, show:&7Click to open the rules)
 ```
 
 ![The tooltip 'Click to open the rules' above the link](images/en/qs-final.svg)
@@ -94,11 +85,11 @@ In YAML, wrap the message in **[single
 quotes](https://yaml.org/spec/1.2.2/#732-single-quoted-style)**:
 
 ```yaml
-welcome: '&aWelcome to [&6&lSkyCraft], &f{player}&a! [&e&nRead the rules](run:/rules, show:&7Click to open the rules)'
+welcome: '&aWelcome to &6&lSkyCraft&a, &f{player}&a! [&e&nRead the rules](run:/rules, show:&7Click to open the rules)'
 ```
 
-Single quotes keep the text exactly as written, which matters once you use backslashes, as in `\[`
-for a real bracket ([Escaping](escapes.md)). Inside single quotes, write an apostrophe twice:
+Single quotes keep the text exactly as written, which matters once you use backslashes, as in
+`\$100000` for a price ([Escaping](escapes.md)). Inside single quotes, write an apostrophe twice:
 `'&7Don''t forget to vote!'`.
 
 ## You've learned
@@ -107,7 +98,6 @@ for a real bracket ([Escaping](escapes.md)). Inside single quotes, write an apos
 |---|---|
 | `&a`, `&6` | Change the color |
 | `&l` … `&r` | Bold until the reset |
-| `[ … ]` | A part of the message with its own style |
 | `{player}` | A value the plugin fills in |
 | `[text](run:/rules, show:tooltip)` | A part that does something on click and shows a tooltip |
 

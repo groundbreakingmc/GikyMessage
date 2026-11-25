@@ -8,7 +8,7 @@ placeholders your plugin actually provides: the names below are examples.
 **Recipes:** [chat format](#chat-format) · [join and quit](#join-and-quit) · [teleport
 request](#teleport-request) · [vote reminder](#vote-reminder) · [shop purchase](#shop-purchase) ·
 [help menu](#help-menu) · [event announcement](#event-announcement) · [links](#links) · [friend
-list](#friend-list)
+list](#friend-list) · [staff tag](#staff-tag)
 
 ## Chat format
 
@@ -16,28 +16,27 @@ A clan tag only for players in a clan, a rank prefix, and a name that shows a pl
 and starts a private message on click.
 
 ```yaml
-chat: '[&8\[&6{clan}&8\] ](if:{clan}){prefix}[&f{player}](show:&f{player}\n&7Rank: &f{rank}\n&7Playtime: &f{hours} h\n&eClick to message, suggest:/msg {player} )&8: &f{message}'
+chat: '[&8[&6{clan}&8] ](if){prefix}[&f{player}](show:&f{player}\n&7Rank: &f{rank}\n&7Playtime: &f{hours} h\n&eClick to message, suggest:/msg {player} )&8: &f{message}'
 ```
 
 ![\[Knights\] \[Admin\] Steve: message, with a player card tooltip](images/en/rc-chat.svg)
 
-- The clan segment ends with a space inside the brackets, so players without a clan don't get a
-  stray space.
+- `if` without a value shows the clan segment only while `{clan}` has text. The segment ends with
+  a space inside the brackets, so players without a clan don't get a stray space.
 - `{message}` is shown exactly as the player typed it, so `&` codes and brackets in it do nothing.
 - Placeholders: `clan`, `prefix`, `player`, `rank`, `hours`, `message`.
 
 ## Join and quit
 
 ```yaml
-join: '&8\[&a+&8\] [&7{player}](show:&7First joined: &f{first_join})'
-quit: '&8\[&c-&8\] &7{player}'
+join: '&8[&a+&8] [&7{player}](show:&7First joined: &f{first_join})'
+quit: '&8[&c-&8] &7{player}'
 first-join: '[&lWELCOME](color:#55ff55-#55ffff) &f{player} &7is new here! &8(player #{number})'
 ```
 
 ![Join, quit and first-join messages](images/en/rc-join.svg)
 
-- The brackets around `+` and `-` are escaped: without `\` they would become a segment and
-  disappear.
+- The brackets around `+` and `-` are plain text: no parentheses follow them.
 - Placeholders: `player`, `first_join`, `number`.
 
 ## Teleport request
@@ -84,17 +83,19 @@ bought: '&7You bought &f{amount}× [&b{item}](lang:{item_key}) &7for &e[{price}]
 Commands the player can click to put into the chat box, each with a tooltip.
 
 ```yaml
-help: '[&6&lCommands]\n[&e/spawn](suggest:/spawn, show:&7Teleport to spawn) &8— &7back to spawn\n[&e/home](suggest:/home, show:&7Teleport to your home) &8— &7go home\n[&e/tpa &f<player>](suggest:/tpa , show:&7Ask a player to teleport) &8— &7teleport request'
+help: '&6&lCommands\n[&e/spawn](suggest, show:&7Teleport to spawn) &8— &7back to spawn\n[&e/home](suggest, show:&7Teleport to your home) &8— &7go home\n[&e/tpa &f<player>](suggest:/tpa , show:&7Ask a player to teleport) &8— &7teleport request'
 ```
 
 ![A help menu with three clickable commands](images/en/rc-help.svg)
 
 - `suggest:` doesn't run the command; it types it, so the player can add arguments first.
+- `suggest` without a value types the text of its segment, `/spawn` or `/home`. The last command
+  types `/tpa ` with a space, which its text doesn't have, so it gets a value.
 
 ## Event announcement
 
 ```yaml
-event: '[&l⚔ PvP EVENT ⚔](color:#ff5555-#ffaa00) &7starts in &f{minutes} &7min. [&e&n\[Join\]](run:/event join, show:&7Click to join the event)'
+event: '[&l⚔ PvP EVENT ⚔](color:#ff5555-#ffaa00) &7starts in &f{minutes} &7min. [&e&n[Join]](run:/event join, show:&7Click to join the event)'
 ```
 
 ![A gradient PvP EVENT banner with a Join button](images/en/rc-event.svg)
@@ -105,23 +106,38 @@ event: '[&l⚔ PvP EVENT ⚔](color:#ff5555-#ffaa00) &7starts in &f{minutes} &7m
 ## Links
 
 ```yaml
-links: '&7Website: [&b&nexample.com](url:https://example.com)  &7Discord: [&9&ndiscord.gg/example](url:https://discord.gg/example)  &7IP: [&e&nplay.example.com](copy:play.example.com, show:&7Click to copy)'
+links: '&7Website: [&b&nexample.com](url)  &7Discord: [&9&ndiscord.gg/example](url)  &7IP: [&e&nplay.example.com](copy, show:&7Click to copy)'
 ```
 
 ![Website, Discord and IP links](images/en/rc-links.svg)
+
+- `url` and `copy` without a value take the text of their segment. A link without a scheme opens
+  over `https://`.
 
 ## Friend list
 
 One line per friend: online status from a condition, and a button to message them.
 
 ```yaml
-friend: '&f{friend} [&a● online|&7● offline](if:{online}==yes) [&8\[&b✉&8\]](suggest:/msg {friend} , show:&7Message {friend})'
+friend: '&f{friend} [&a● online|&7● offline](if:{online}==yes) [&8[&b✉&8]](suggest:/msg {friend} , show:&7Message {friend})'
 ```
 
 ![Alex online in green, Steve offline in gray, each with a message button](images/en/rc-friends.svg)
 
 - `[online|offline](if:…)` picks one of two texts, see [Conditions](conditions.md#otherwise-).
 - Placeholders: `friend`, `online` (`yes` or `no`).
+
+## Staff tag
+
+A tag for several groups at once, and a different one for everybody else.
+
+```yaml
+staff-tag: '[&c[Staff]|&7[Player]](if:{group}==owner|admin|mod) &f{player}'
+```
+
+- `==owner|admin|mod` holds when the group is any of them, see
+  [Conditions](conditions.md#several-values-ab).
+- Placeholder: `group`.
 
 ---
 

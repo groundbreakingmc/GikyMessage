@@ -313,10 +313,16 @@ interface Token {
             return switch (type) {
                 case RUN -> ClickEvent.runCommand(value);
                 case SUGGEST -> ClickEvent.suggestCommand(value);
-                case URL -> ClickEvent.openUrl(value);
+                case URL -> ClickEvent.openUrl(withScheme(value));
                 case COPY -> ClickEvent.copyToClipboard(value);
                 default -> throw new IllegalStateException("Not a click action: " + type);
             };
+        }
+
+        // The game opens only web links, so a link written without a scheme, as example.com, is
+        // opened over https.
+        private static String withScheme(String url) {
+            return url.contains("://") ? url : "https://" + url;
         }
 
         // Newer Adventure rejects some values, such as a URL with spaces. A placeholder value

@@ -622,6 +622,8 @@ interface Token {
 
         // Operator codes are indices here; at one position the two-character ones are tried first.
         static final String[] OPERATORS = {"==", "!=", "<=", ">=", "<", ">"};
+        static final byte EQUAL = 0;
+        static final byte NOT_EQUAL = 1;
         private static final int NOT_NUMBERS = Integer.MIN_VALUE;
 
         // A side that is a whole number without its text: fixed digits, or the slot of a sole

@@ -1297,13 +1297,20 @@ final class Compiler {
         return parts;
     }
 
-    // A comparison when the part contains one outside placeholders, otherwise a presence check.
+    /**
+     * A comparison when the part contains one outside placeholders, otherwise a presence check.
+     * The right side of == and != may list values joined by |: == holds for any of them, != for
+     * none of them.
+     */
     private static Token.Condition comparison(String value, boolean dynamic, boolean negated,
                                               PlaceholderTable placeholders) {
         final int found = comparisonOperator(value);
         if (found < 0) {
             if (outsideBraces(value, '=') >= 0) {
                 throw new TextFormatException("A comparison needs ==, not =: " + value.strip(), null);
+            }
+            if (outsideBraces(value, '|') >= 0) {
+                throw new TextFormatException("Conditions are joined with ||, not |: " + value.strip(), null);
             }
             final DynamicValue parts = parts(value, dynamic, placeholders);
             return new Token.Presence(parts.staticParts, parts.placeholderIndices, negated);
@@ -1312,12 +1319,51 @@ final class Compiler {
         final byte operator = (byte) (found & 7);
         // Spaces around a side never count. Without them here, fixed text needs no trimming per
         // render and a side that is one placeholder is read without building its text.
-        final DynamicValue left = parts(value.substring(0, index).strip(), dynamic, placeholders);
-        final DynamicValue right = parts(
-                value.substring(index + Token.Comparison.OPERATORS[operator].length()).strip(),
-                dynamic, placeholders);
-        return new Token.Comparison(left.staticParts, left.placeholderIndices,
-                right.staticParts, right.placeholderIndices, operator, negated);
+        final String leftText = value.substring(0, index).strip();
+        if (outsideBraces(leftText, '|') >= 0) {
+            throw new TextFormatException("Values joined with | go after == or !=: " + value.strip(), null);
+        }
+        final List<String> options = options(value.substring(index + Token.Comparison.OPERATORS[operator].length()));
+        if (options.size() > 1 && operator != Token.Comparison.EQUAL && operator != Token.Comparison.NOT_EQUAL) {
+            throw new TextFormatException("Values joined with | are compared with == or !=, not "
+                    + Token.Comparison.OPERATORS[operator] + ": " + value.strip(), null);
+        }
+        final DynamicValue left = parts(leftText, dynamic, placeholders);
+        // == a|b is a or b and != a|b is neither, so the inverse of unless joins them the other way.
+        final boolean any = (operator == Token.Comparison.EQUAL) != negated;
+        Token.Condition result = null;
+        for (final String option : options) {
+            if (option.isEmpty()) {
+                throw new TextFormatException("An empty value among the values joined with |: " + value.strip(), null);
+            }
+            final DynamicValue right = parts(option, dynamic, placeholders);
+            final Token.Condition next = new Token.Comparison(left.staticParts, left.placeholderIndices,
+                    right.staticParts, right.placeholderIndices, operator, negated);
+            result = result == null ? next : any ? Token.Condition.either(result, next) : Token.Condition.both(result, next);
+        }
+        return result;
+    }
+
+    // The values of a right side, split at every | outside placeholders; \| stays a |.
+    private static List<String> options(String side) {
+        final List<String> options = new ArrayList<>(2);
+        int braces = 0;
+        int optionStart = 0;
+        for (int index = 0; index < side.length(); index++) {
+            final char character = side.charAt(index);
+            if (character == '\\') {
+                index++;
+            } else if (character == '{') {
+                braces++;
+            } else if (character == '}') {
+                if (braces > 0) braces--;
+            } else if (braces == 0 && character == '|') {
+                options.add(side.substring(optionStart, index).strip().replace("\\|", "|"));
+                optionStart = index + 1;
+            }
+        }
+        options.add(side.substring(optionStart).strip().replace("\\|", "|"));
+        return options;
     }
 
     // The index of the first such character outside placeholders, or -1.

@@ -60,7 +60,7 @@ Brackets without `(` right after them are plain text: `&8[&6VIP&8]`.
   sign: `run:"/say a, b"`, `show:Sad :\)`. Paired parentheses need no quotes:
   `url:en.wikipedia.org/wiki/Java_(language)`.
 - Values take the same escapes as text, quoted or not ([below](#escaping)); inside quotes only a
-  quote needs a backslash: `\"`.
+  quote needs a backslash: `\"`. Take the quote the value doesn't contain: `show:"It's free, try"`.
 - `run`, `suggest`, `url`, `copy`, `insert`, `head` and `flat-head` without a value take the
   segment's text.
 - One click action per segment, each action once. An unknown action, an empty value or a mistake
@@ -103,6 +103,9 @@ backslashes stay: `run:/say C:\Users`.
 
 ```yaml
 message: '&8[&6VIP&8] &7Don''t forget to vote!'   # single quotes; '' for an apostrophe
+rules: '[&e[?]](show:"&7Be nice, no spam")'       # double quotes inside actions
 ```
 
 [Single quotes](https://yaml.org/spec/1.2.2/#732-single-quoted-style) keep backslashes as they are.
+Without quotes a message that starts with `[`, `{` or `&`, or has ` #` in it, breaks
+([Escaping](escapes.md#without-quotes)).

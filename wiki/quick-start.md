@@ -90,7 +90,12 @@ welcome: '&aWelcome to &6&lSkyCraft&a, &f{player}&a! [&e&nRead the rules](run:/r
 
 Single quotes keep the text exactly as written, which matters once you use backslashes, as in
 `\$100000` for a price ([Escaping](escapes.md)). Inside single quotes, write an apostrophe twice:
-`'&7Don''t forget to vote!'`.
+`'&7Don''t forget to vote!'`. Quote action values inside with double quotes:
+`show:"&7Click here, then read"`.
+
+> [!WARNING]
+> Without quotes YAML reads the message itself: `&aWelcome` at the start becomes empty, and text
+> after ` #` is dropped as a comment, both with no error ([Escaping](escapes.md#without-quotes)).
 
 ## You've learned
 

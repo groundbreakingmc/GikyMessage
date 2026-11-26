@@ -20,7 +20,10 @@ https://github.com/groundbreakingmc/GikyMessage/tree/main/wiki
    that you did.
 4. In a YAML file, change only the message values; keep keys, comments and structure. Wrap every
    message in single quotes and write an apostrophe as `''`. Never use double quotes: YAML rejects
-   `\$` and other backslashes inside them.
+   `\$` and other backslashes inside them, and every backslash would have to be doubled. Never leave
+   a message unquoted: YAML reads a leading `[` or `{` as a list or a map (the file fails to load),
+   a leading `&` as an anchor (the message is silently empty, or the file fails to load), ` #` as
+   a comment (the rest is silently dropped), and `: ` makes the file fail to load.
 5. A list (item lore, multi-line messages) stays a list; convert each line on its own.
 6. When something has no GikyMessage equivalent (section 7.3), convert the rest and tell the user
    what was dropped or approximated.
@@ -136,6 +139,12 @@ The names are the ones `style:` accepts, in any case. `grey` and `dark_grey` are
 - A quote opens a quoted value only as the first character of a value. Anywhere else `'` and `"` are
   ordinary characters, so `show:Don't click` needs no quotes. Inside a quoted value the other kind
   of quote is ordinary too: `show:"&7It's free, try it"`.
+- Write the form that is easiest to read: no quotes when the value needs none, and when it does,
+  the kind of quote the value doesn't contain, so no backslash is needed. In a YAML single-quoted
+  message always use `"…"` for values: `'[&e[?]](show:"&7Be nice, no spam")'`. A `'…'` value there
+  would need `''` for each of its quotes, and an apostrophe inside a `"…"` value is `''` as anywhere
+  in the message: `'[Hi](show:"&7It''s free, try it")'`. Write `\"` only when the value holds both
+  a comma and a `"`.
 - Every action value, quoted or not, takes the escapes of section 6: `\{` `\}` give a brace that
   is not a placeholder (`run:/tellraw @a \{"text":"hi"}`), `\\` gives `\`, `\n` a line break, and
   `\[` `\]` `\|` `\&` `\#` `\$` work as in text. `\,` `\(` `\)` `\"` `\'` give that sign, which then
@@ -295,8 +304,8 @@ The MiniMessage format itself: https://docs.papermc.io/adventure/minimessage/for
 6. Convert hover text recursively into a `show:` value, escaped as any text by step 2; nothing is
    doubled. Write click and insert values with the escapes of section 3.1: a literal `\` becomes
    `\\`, a `{` that is not a placeholder becomes `\{`, a line break becomes `\n`. Quote a value
-   when it contains `,` or an unpaired `)`, starts with a quote, or has spaces at its ends; inside
-   the quotes write a quote of the same kind as `\"` or `\'`.
+   when it contains `,` or an unpaired `)`, starts with a quote, or has spaces at its ends. Use
+   `"…"`, since the result goes into YAML single quotes; inside them write `"` as `\"`.
 7. Write each result in YAML single quotes.
 
 ### 7.2 Tag map
@@ -483,6 +492,7 @@ On an older Adventure, a message that uses these features fails to load with a
   a `#` or `$` before six hex characters, are written `\&`, `\#`, `\$` when they are meant as text.
 - Every segment is closed with `]`, and every `(` after `]` has its `)`.
 - Values with `,` or an unpaired `)` are quoted, and a quote inside them is written `\"` or `\'`.
+  Values that need no quotes have none; in YAML, quoted values use `"…"`.
 - In action values a literal `\` is written `\\`, a literal `{` that is not a placeholder `\{`, and a
   literal `\n` (two characters) `\\n`.
 - A segment with `|` branches has exactly two; more cases are a chain of `if`, `else-if` and
@@ -500,5 +510,6 @@ On an older Adventure, a message that uses these features fails to load with a
   color code, the ones that go on are written again.
 - Optional parts keep their spaces inside their brackets.
 - Placeholder keys match the plugin's keys exactly.
-- YAML values are in single quotes, with `''` for an apostrophe.
+- YAML values are in single quotes, with `''` for an apostrophe, including messages that would load
+  without quotes.
 - Everything dropped or approximated is reported to the user.

@@ -79,6 +79,10 @@ Inside quotes commas and parentheses are part of the value, the other escapes wo
 quotes, and spaces at the ends are kept. Only the quote itself needs a backslash there: `\"` or
 `\'`.
 
+A quote opens quotes only as the first character of a value, so `show:He said "hi"` needs none.
+When a value needs quotes, take the kind it doesn't contain, and no backslash is needed:
+`show:"It's free, try it"`. In a YAML file take `"…"`, see [below](#quotes-inside-actions).
+
 ## YAML: use single quotes
 
 Most plugins keep messages in YAML files, and YAML has quoting rules of its own. [Single
@@ -99,6 +103,43 @@ Inside single quotes, an apostrophe is written twice:
 ```yaml
 vote: '&7Don''t forget to vote today!'
 ```
+
+### Without quotes
+
+Without quotes YAML reads some characters itself, and a message that starts with them breaks,
+sometimes silently. Checked with [SnakeYAML](https://bitbucket.org/snakeyaml/snakeyaml), which
+Bukkit and Paper use:
+
+| You write | YAML reads |
+|---|---|
+| `msg: [VIP](show:Hi)` or `msg: {player} joined` | A [list or a map](https://yaml.org/spec/1.2.2/#74-flow-collection-styles): the file doesn't load |
+| `msg: &aHello` | An [anchor](https://yaml.org/spec/1.2.2/#3222-anchors-and-aliases) named `aHello`: the message is empty, with no error |
+| `msg: Hi #ff0000Red` | A [comment](https://yaml.org/spec/1.2.2/#66-comments) after the space: the message is `Hi`, with no error |
+| `msg: Hi: there` | A map inside the value: the file doesn't load |
+
+In single quotes all of them are read as written, so put every message in single quotes, even one
+that would work without them.
+
+### Quotes inside actions
+
+A message in YAML single quotes reads best with [quoted action values](#quotes) in double quotes:
+YAML leaves `"` alone there, and the value needs no backslashes. An apostrophe in the value is
+written twice, as everywhere in the message:
+
+```yaml
+rules: '[&e[?]](show:"&7Be nice, no spam. Don''t cheat.")'
+```
+
+A double quote inside such a value, as in `show:"He said \"hi\", then left"`, needs one backslash,
+the same as outside YAML. The YAML quotes never add more. Only YAML double quotes would, since there
+YAML takes a backslash for itself, and `\"` turns into `\\\"`:
+
+```yaml
+good: '[Steve](show:He said "hi")'
+bad: "[Steve](show:\"He said \\\"hi\\\"\")"
+```
+
+Both show the same tooltip.
 
 ---
 

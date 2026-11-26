@@ -91,7 +91,8 @@ format, placeholders included, and `\n` starts a new line in it:
 > [!IMPORTANT]
 > A comma ends the action and a closing parenthesis without its pair ends the whole list, so put
 > text that contains either in quotes, or write a backslash before the sign: `\,`, `\)`. Everything
-> else works inside quotes as usual, `\n` included; only a quote needs a backslash: `\"`.
+> else works inside quotes as usual, `\n` included; only a quote needs a backslash: `\"`. Take the
+> quote the value doesn't contain, and in YAML take `"…"` ([why](escapes.md#quotes-inside-actions)).
 >
 > ```text
 > [&e[?]](show:"&6How to play\n&7Mine ores, sell them, buy upgrades")
@@ -259,6 +260,7 @@ The font name is fixed text; placeholders don't work here.
   `'…'`, or write a backslash before the sign: `show:"Sad :)"`, `show:Sad :\)`. Parentheses in
   pairs, together with commas between them, belong to the value: `show:Spawn (safe zone)`,
   `url:en.wikipedia.org/wiki/Java_(language)`. Inside quotes only a quote needs a backslash: `\"`.
+  A quote opens quotes only at the start of a value, so `show:He said "hi"` needs none.
 - Values take the same escapes as text, with or without quotes: `\{` is a brace, `\\` a backslash
   and `\n` a line break, and `\,`, `\(`, `\)`, `\"` and `\'` are signs that don't end the value or
   the list. Any other backslash stays, so `run:/say C:\Users` needs nothing

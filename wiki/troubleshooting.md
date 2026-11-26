@@ -17,7 +17,8 @@ Find the symptom, then the cause and the fix.
   holds](#a-number-comparison-never-holds)
 - **Actions:** [a tooltip stops in the middle](#a-tooltip-stops-in-the-middle) · [nothing happens on
   click](#nothing-happens-on-click) · [a head isn't shown](#a-player-head-isnt-shown)
-- **Loading:** [YAML errors](#the-config-doesnt-load-yaml-error) ·
+- **Loading:** [YAML errors](#the-config-doesnt-load-yaml-error) · [a message is empty or cut
+  short](#a-message-is-empty-or-cut-short) ·
   [`TextFormatException`](#the-plugin-reports-textformatexception)
 
 ---
@@ -153,10 +154,20 @@ the server, for example by SkinsRestorer, isn't used: the plugin has to give the
 **Cause:** the message is in double quotes, where YAML reads `\` as the start of [its own
 escapes](https://yaml.org/spec/1.2.2/#57-escaped-characters) and doesn't accept `\$`; or an
 apostrophe ends a [single-quoted](https://yaml.org/spec/1.2.2/#732-single-quoted-style) message
-early.
+early; or the message has no quotes and starts with `[` or `{`, which YAML reads as a list or a map.
 
 **Fix:** use single quotes and write apostrophes twice: `'&7Don''t pay \$100000'`.
 [More](escapes.md#yaml-use-single-quotes).
+
+### A message is empty or cut short
+
+**Cause:** the message has no quotes in YAML. A message that starts with `&`, such as `&aHello`, is
+read as a YAML [anchor](https://yaml.org/spec/1.2.2/#3222-anchors-and-aliases) and comes out empty;
+` #` starts a YAML [comment](https://yaml.org/spec/1.2.2/#66-comments), so `Hi #ff0000Red` comes
+out as `Hi`. YAML reports neither.
+
+**Fix:** put the message in single quotes: `'&aHello'`, `'Hi #ff0000Red'`.
+[More](escapes.md#without-quotes).
 
 ### The plugin reports `TextFormatException`
 

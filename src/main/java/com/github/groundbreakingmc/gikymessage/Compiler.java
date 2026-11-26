@@ -63,6 +63,12 @@ final class Compiler {
     private static final int TEXT_ACTIONS = 1 << ACTION_RUN | 1 << ACTION_SUGGEST | 1 << ACTION_URL
             | 1 << ACTION_COPY | 1 << ACTION_INSERT | 1 << ACTION_HEAD | 1 << ACTION_FLAT_HEAD | 1 << ACTION_IF;
 
+    /** The color of a look, among the properties that actions take from codes. */
+    private static final int LOOK_COLOR = 1 << 5;
+    /** The shadow of a look; the decorations have a bit each, at their ordinals. */
+    private static final int LOOK_SHADOW = 1 << 6;
+    private static final int LOOK_ALL = (1 << 7) - 1;
+
     /** What a segment hidden while compiling is replaced with; it renders nothing. */
     private static final Token EMPTY_SEGMENT = new Token.Constant(Component.empty());
     /** Children of a branch, whose content is one compiled token. */
@@ -98,13 +104,18 @@ final class Compiler {
     }
 
     private static Token compileToken(String raw, PlaceholderTable placeholders) {
-        return compileToken(raw, placeholders, (short) 0, null, null);
+        return compileToken(raw, placeholders, (short) 0, null, null, (short) 0, null, null);
     }
 
-    // Text that continues inside a group starts in the style of that group: only what differs
-    // from it is styled, and &r cancels it.
+    // Codes put their look on the pieces of text they style. A reset only stops giving it and
+    // writes nothing, so the look of the components around a piece, such as the look of a
+    // segment's actions, reaches the text after it. A reset cancels only the inherited look:
+    // what the components around already give from codes. A branch of a segment starts with
+    // the codes and the inherited look of the segment's text.
     private static Token compileToken(String raw, PlaceholderTable placeholders,
-                                      short decorations, TextColor color, ShadowColor shadow) {
+                                      short decorations, TextColor color, ShadowColor shadow,
+                                      short inheritedDecorations, TextColor inheritedColor,
+                                      ShadowColor inheritedShadow) {
         if (raw.isEmpty()) return new Token.Plain("", Style.empty());
 
         final char[] src = raw.toCharArray();
@@ -119,9 +130,9 @@ final class Compiler {
         Frame[] stack = null;
         int depth = 0;
 
-        short inhDeco = decorations;
-        TextColor inhColor = color;
-        ShadowColor inhShadow = shadow;
+        short inhDeco = inheritedDecorations;
+        TextColor inhColor = inheritedColor;
+        ShadowColor inhShadow = inheritedShadow;
 
         final StringBuilder textBuf = new StringBuilder();
         Token[] rootTokens = new Token[8];
@@ -221,7 +232,7 @@ final class Compiler {
                         if (depth == 0) {
                             if (rootTokenCnt == 0 && styleFlush instanceof Token.Plain) {
                                 if (curDeco != 0 || curColor != null || curShadow != null) {
-                                    canHoistRootStyle = !hasRootResetAhead(src, segments, pos, curShadow != null);
+                                    canHoistRootStyle = !hasResetAhead(src, segments, pos, curDeco != 0 || curShadow != null);
                                 }
                                 if (canHoistRootStyle) {
                                     inhDeco = curDeco;
@@ -309,7 +320,7 @@ final class Compiler {
                         if (depth == 0) {
                             if (rootTokenCnt == 0 && shadowFlush instanceof Token.Plain) {
                                 if (curDeco != 0 || curColor != null || curShadow != null) {
-                                    canHoistRootStyle = !hasRootResetAhead(src, segments, pos, curShadow != null);
+                                    canHoistRootStyle = !hasResetAhead(src, segments, pos, curDeco != 0 || curShadow != null);
                                 }
                                 if (canHoistRootStyle) {
                                     inhDeco = curDeco;
@@ -378,7 +389,7 @@ final class Compiler {
                     if (depth == 0) {
                         if (rootTokenCnt == 0 && accumulated instanceof Token.Plain) {
                             if (curDeco != 0 || curColor != null || curShadow != null) {
-                                canHoistRootStyle = !hasRootResetAhead(src, segments, pos, curShadow != null);
+                                canHoistRootStyle = !hasResetAhead(src, segments, pos, curDeco != 0 || curShadow != null);
                             }
                             if (canHoistRootStyle) {
                                 inhDeco = curDeco;
@@ -405,10 +416,19 @@ final class Compiler {
                     frame = new Frame();
                     stack[depth] = frame;
                 }
-                frame.reset(curDeco, curColor, curShadow, inhDeco, inhColor, inhShadow, pos + 1);
-                inhDeco = curDeco;
-                inhColor = curColor;
-                inhShadow = curShadow;
+                // The actions follow the text, but what they take from the codes decides how
+                // the text is compiled.
+                final int close = segmentEnd(segments, src, pos);
+                final TakenLook taken = takenLook(src, close + 2, findClosingParen(src, close + 1));
+                frame.reset(curDeco, curColor, curShadow, inhDeco, inhColor, inhShadow, pos + 1, taken);
+                final SegmentStart start = SegmentStart.of(curDeco, curColor, curShadow,
+                        inhDeco, inhColor, inhShadow, taken);
+                curDeco = start.decorations;
+                curColor = start.color;
+                curShadow = start.shadow;
+                inhDeco = start.inheritedDecorations;
+                inhColor = start.inheritedColor;
+                inhShadow = start.inheritedShadow;
                 depth++;
                 pos++;
                 continue;
@@ -420,8 +440,8 @@ final class Compiler {
                 final int parenEnd = findClosingParen(src, pos + 1);
                 // Without actions, as in [&lText](), the segment only keeps its look inside.
                 final boolean noActions = isBlank(src, pos + 2, parenEnd);
-                final int actStart = noActions ? -1 : pos + 2;
-                final int actEnd = noActions ? -1 : parenEnd;
+                final int actStart = pos + 2;
+                final int actEnd = parenEnd;
                 pos = parenEnd + 1;
 
                 final Token innerText = flushText(
@@ -440,6 +460,24 @@ final class Compiler {
                 inhColor = frame.inheritedColor;
                 inhShadow = frame.inheritedShadow;
 
+                // A group that opens the template must not become the root: everything after it
+                // would be its child and inherit its events and inner style.
+                if (depth == 0 && rootTokenCnt == 0) canHoistRootStyle = false;
+
+                if (noActions) {
+                    // Such a segment only ends the codes inside it, and its pieces carry them,
+                    // so they join the text around it.
+                    for (int index = 0; index < frame.childCount; index++) {
+                        if (depth == 0) rootTokens = pushToken(rootTokens, rootTokenCnt++, frame.children[index]);
+                        else stack[depth - 1].add(frame.children[index]);
+                    }
+                    if (innerText != null) {
+                        if (depth == 0) rootTokens = pushToken(rootTokens, rootTokenCnt++, innerText);
+                        else stack[depth - 1].add(innerText);
+                    }
+                    continue;
+                }
+
                 final Token bracketToken = buildBracketToken(
                         innerText,
                         frame.outerDecorations,
@@ -447,13 +485,10 @@ final class Compiler {
                         frame.outerShadow,
                         frame.children, frame.childCount,
                         src, actStart, actEnd, placeholders,
-                        inhDeco, inhColor, inhShadow,
+                        inhDeco, inhColor, inhShadow, frame.taken,
                         frame.contentStart, contentEnd, frame.pipe);
 
                 if (depth == 0) {
-                    // A group that opens the template must not become the root: everything
-                    // after it would be its child and inherit its events and inner style.
-                    if (rootTokenCnt == 0) canHoistRootStyle = false;
                     rootTokens = pushToken(rootTokens, rootTokenCnt++, bracketToken);
                 } else {
                     stack[depth - 1].add(bracketToken);
@@ -559,6 +594,7 @@ final class Compiler {
             short inheritedDecorations,
             TextColor inheritedColor,
             ShadowColor inheritedShadow,
+            TakenLook taken,
             int contentStart,
             int contentEnd,
             boolean pipe
@@ -568,7 +604,7 @@ final class Compiler {
             return buildBracketToken0(
                     innerText, decorations, color, shadow, children, childCount,
                     source, actionStart, actionEnd, placeholders,
-                    inheritedDecorations, inheritedColor, inheritedShadow,
+                    inheritedDecorations, inheritedColor, inheritedShadow, taken,
                     contentStart, contentEnd, pipe, false, scratch
             );
         } finally {
@@ -590,6 +626,8 @@ final class Compiler {
             short inheritedDecorations,
             TextColor inheritedColor,
             ShadowColor inheritedShadow,
+            // What the segment's color, style and shadow actions take from the codes before it.
+            TakenLook taken,
             // Where the content of the segment is in the source, and whether it holds a | of its
             // own; such content is split into branches when the segment has conditions.
             int contentStart,
@@ -599,33 +637,6 @@ final class Compiler {
             boolean branch,
             StringBuilder scratch
     ) {
-        final short groupDecorations = decorations;
-        final TextColor groupColor = color;
-        final ShadowColor groupShadow = shadow;
-
-        decorations = StyleUtils.decorationDelta(
-                decorations,
-                inheritedDecorations
-        );
-
-        color = color != inheritedColor
-                ? color
-                : null;
-
-        shadow = shadow != inheritedShadow
-                ? shadow
-                : null;
-
-        final Style visualStyle = StyleUtils.create(
-                color,
-                shadow,
-                decorations
-        );
-
-        if (actionStart == -1) {
-            return wrapContent(innerText, children, childCount, visualStyle);
-        }
-
         byte selectedClickType = -1;
         String selectedClickValue = null;
         boolean selectedClickDynamic = false;
@@ -960,21 +971,27 @@ final class Compiler {
                         ? buildStaticHover(showText)
                         : null;
 
-        // The look the segment has from the text before it. With color, style or shadow it only
-        // fills what those leave unset, so the content is built without it.
-        final boolean ownLook = colorValue != null || styleValue != null || shadowValue != null;
-        final Style outerLook = ownLook ? StyleUtils.create(color, shadow, decorations) : Style.empty();
+        // The codes before the segment are on the pieces of its text, as SegmentStart tells.
+        // Heads, sprites and translations show no pieces, so they take those codes themselves.
+        // What an action takes with a value from placeholders fills what the value leaves unset.
+        final boolean replacesText = selectedContentType != ACTION_UNKNOWN;
+        final Style ownCodes = replacesText
+                ? codesBefore(decorations, color, shadow, inheritedDecorations, inheritedColor, inheritedShadow,
+                LOOK_ALL & ~(taken.fixed | taken.dynamic))
+                : Style.empty();
+        final Style filledCodes = codesBefore(decorations, color, shadow,
+                inheritedDecorations, inheritedColor, inheritedShadow, taken.dynamic & ~taken.fixed);
 
         // Keep metadata on the content root; dynamic actions replace only their own events.
-        final Style contentStyle = StyleUtils.create(
-                ownLook ? null : color,
-                ownLook ? null : shadow,
-                ownLook ? 0 : decorations,
+        final Style contentStyle = ownCodes.merge(StyleUtils.create(
+                null,
+                null,
+                (short) 0,
                 staticClick,
                 staticHover,
                 insertionDynamic ? null : insertionValue,
                 font
-        );
+        ));
 
         Token contentToken;
 
@@ -1037,8 +1054,8 @@ final class Compiler {
         contentToken = withLook(contentToken, Look.SHADOW, shadowValue, shadowDynamic, false, phase, placeholders);
         contentToken = withLook(contentToken, Look.COLOR, colorValue, colorDynamic, false, phase, placeholders);
         contentToken = withLook(contentToken, Look.STYLE, styleValue, styleDynamic, false, phase, placeholders);
-        if (!outerLook.isEmpty()) {
-            contentToken = Token.LookContent.create(contentToken, new Look(null, outerLook, null, null), false,
+        if (!filledCodes.isEmpty()) {
+            contentToken = Token.LookContent.create(contentToken, new Look(null, filledCodes, null, null), false,
                     isDynamic(contentToken));
         }
         contentToken = withLook(contentToken, Look.STYLE, forceStyleValue, forceStyleDynamic, true, phase,
@@ -1070,8 +1087,8 @@ final class Compiler {
 
         // Conditions decide about the finished segment, so they apply last.
         if (branchConditions != null) {
-            return choice(groupDecorations, groupColor, groupShadow, source, actionStart, actionEnd,
-                    placeholders, inheritedDecorations, inheritedColor, inheritedShadow,
+            return choice(decorations, color, shadow, source, actionStart, actionEnd,
+                    placeholders, inheritedDecorations, inheritedColor, inheritedShadow, taken,
                     contentStart, contentEnd, branchConditions, scratch);
         }
         final Token.Condition condition = Token.Condition.both(
@@ -1093,8 +1110,10 @@ final class Compiler {
     private static Token choice(short decorations, TextColor color, ShadowColor shadow, char[] source,
                                 int actionStart, int actionEnd, PlaceholderTable placeholders,
                                 short inheritedDecorations, TextColor inheritedColor, ShadowColor inheritedShadow,
-                                int contentStart, int contentEnd, List<PendingCondition> pending,
+                                TakenLook taken, int contentStart, int contentEnd, List<PendingCondition> pending,
                                 StringBuilder scratch) {
+        final SegmentStart start = SegmentStart.of(decorations, color, shadow,
+                inheritedDecorations, inheritedColor, inheritedShadow, taken);
         // The start and the end of each branch in the source, one after another.
         final int[] bounds = splitBranches(source, contentStart, contentEnd);
         final int used = bounds.length / 2;
@@ -1105,13 +1124,15 @@ final class Compiler {
         }
         final Token[] built = new Token[used];
         for (int index = 0; index < used; index++) {
-            final int start = bounds[index * 2];
-            final int end = bounds[index * 2 + 1];
+            final int branchStart = bounds[index * 2];
+            final int branchEnd = bounds[index * 2 + 1];
             built[index] = buildBracketToken0(
-                    compileToken(new String(source, start, end - start), placeholders, decorations, color, shadow),
+                    compileToken(new String(source, branchStart, branchEnd - branchStart), placeholders,
+                            start.decorations, start.color, start.shadow,
+                            start.inheritedDecorations, start.inheritedColor, start.inheritedShadow),
                     decorations, color, shadow, NO_CHILDREN, 0, source, actionStart, actionEnd,
-                    placeholders, inheritedDecorations, inheritedColor, inheritedShadow,
-                    start, end, false, true, scratch);
+                    placeholders, inheritedDecorations, inheritedColor, inheritedShadow, taken,
+                    branchStart, branchEnd, false, true, scratch);
         }
         final List<Token.Condition> conditions = new ArrayList<>(used);
         final List<Token> branches = new ArrayList<>(used);
@@ -1588,26 +1609,15 @@ final class Compiler {
                 : new Token.Constant("", Style.empty(), tokens, count);
     }
 
-    // Finds a root-level reset, ignoring escapes, placeholders, nested segments, and actions.
-    // Whether the root text ahead has &r, or with colorsReset any color code, which ends a
-    // shadow as well.
-    private static boolean hasRootResetAhead(char[] src, boolean[] segments, int start, boolean colorsReset) {
-        int bracketDepth = 0;
-
+    // Whether a code ahead resets the look of the text: &r, or with colorsReset any color code,
+    // which ends decorations and the shadow as well. Text inside segments counts too, since it
+    // inherits the root; escapes, placeholders and action lists are skipped.
+    private static boolean hasResetAhead(char[] src, boolean[] segments, int start, boolean colorsReset) {
         for (int index = start; index < src.length; index++) {
             final char character = src[index];
 
-            if (character == '\\' && index + 1 < src.length) {
-                final char escaped = src[index + 1];
-                if (escaped == 'n'
-                        || escaped == '['
-                        || escaped == ']'
-                        || escaped == '{'
-                        || escaped == '}'
-                        || escaped == '&'
-                        || escaped == '\\') {
-                    index++;
-                }
+            if (character == '\\') {
+                index++;
                 continue;
             }
 
@@ -1618,31 +1628,164 @@ final class Compiler {
                 continue;
             }
 
-            if (character == '[' && segments != null && segments[index]) {
-                bracketDepth++;
-                continue;
-            }
-
             if (character == ']' && segments != null && segments[index]) {
-                bracketDepth--;
                 index = findClosingParen(src, index + 1);
                 continue;
             }
 
-            if (bracketDepth == 0
-                    && character == '&'
-                    && index + 1 < src.length) {
+            if (character == '&' && index + 1 < src.length) {
                 final char code = src[index + 1];
                 if (code == 'r' || code == 'R') return true;
                 if (colorsReset && (StyleUtils.fromLegacyCode(code) != null
                         || code == '#' && StyleUtils.parseHex(src, index + 2) != -1)) return true;
             }
-            if (bracketDepth == 0 && colorsReset && character == '#' && StyleUtils.parseHex(src, index + 1) != -1) {
+            if (colorsReset && character == '#' && StyleUtils.parseHex(src, index + 1) != -1) {
                 return true;
             }
         }
-
         return false;
+    }
+
+    // What codes give beyond what the components around already give, limited to the look
+    // properties in mask.
+    private static Style codesBefore(short decorations, TextColor color, ShadowColor shadow,
+                                     short inheritedDecorations, TextColor inheritedColor,
+                                     ShadowColor inheritedShadow, int mask) {
+        return StyleUtils.create(
+                (mask & LOOK_COLOR) != 0 && color != inheritedColor ? color : null,
+                (mask & LOOK_SHADOW) != 0 && shadow != inheritedShadow ? shadow : null,
+                StyleUtils.withDecorationsOf((short) 0,
+                        StyleUtils.decorationDelta(decorations, inheritedDecorations), mask));
+    }
+
+    // The ] that closes the segment opened at open, found by the marks of segmentBrackets: no
+    // bracket inside an action list is marked.
+    private static int segmentEnd(boolean[] segments, char[] src, int open) {
+        int depth = 0;
+        for (int index = open + 1; index < segments.length; index++) {
+            if (!segments[index]) continue;
+            if (src[index] == '[') {
+                depth++;
+            } else if (depth-- == 0) {
+                return index;
+            }
+        }
+        throw new IllegalStateException("Segment brackets are marked in pairs");
+    }
+
+    /**
+     * Reads what the color, style and shadow actions of an action list take from the codes
+     * before their segment. Only these actions are read; mistakes in the list are reported when
+     * the segment is built.
+     */
+    private static TakenLook takenLook(char[] src, int start, int end) {
+        int fixed = 0;
+        int dynamic = 0;
+        int position = start;
+        while (position < end) {
+            while (position < end && (src[position] == ' ' || src[position] == ',')) position++;
+            final int nameStart = position;
+            while (position < end && src[position] != ':' && src[position] != ',') position++;
+            int nameEnd = position;
+            while (nameEnd > nameStart && src[nameEnd - 1] == ' ') nameEnd--;
+            if (position >= end || src[position] == ',') continue;
+
+            final byte action = actionType(src, nameStart, nameEnd - nameStart);
+            final boolean look = action == ACTION_COLOR || action == ACTION_STYLE || action == ACTION_SHADOW;
+            position++;
+            while (position < end && src[position] == ' ') position++;
+
+            // The value is read as the segment reads it: quoted, or up to the next comma.
+            final StringBuilder value = look ? new StringBuilder() : null;
+            if (position < end && (src[position] == '"' || src[position] == '\'')) {
+                final char quote = src[position++];
+                while (position < end && src[position] != quote) {
+                    if (src[position] == '\\' && position + 1 < end && (src[position + 1] == '"'
+                            || src[position + 1] == '\'' || src[position + 1] == '\\')) {
+                        position++;
+                    }
+                    if (look) value.append(src[position]);
+                    position++;
+                }
+                while (position < end && src[position] != ',') position++;
+            } else {
+                final int valueStart = position;
+                while (position < end && src[position] != ',') position++;
+                int valueEnd = position;
+                while (valueEnd > valueStart && src[valueEnd - 1] == ' ') valueEnd--;
+                if (look) value.append(src, valueStart, valueEnd - valueStart);
+            }
+            if (!look) continue;
+
+            if (value.indexOf("{") >= 0) {
+                // A value from placeholders may take anything its kind can set.
+                dynamic |= action == ACTION_COLOR ? LOOK_COLOR : action == ACTION_SHADOW ? LOOK_SHADOW : LOOK_ALL;
+            } else {
+                final byte kind = action == ACTION_COLOR ? Look.COLOR : action == ACTION_SHADOW ? Look.SHADOW : Look.STYLE;
+                final Look parsed = Look.parse(kind, value.toString(), 0f);
+                if (parsed != null) fixed |= lookProperties(parsed);
+            }
+        }
+        return fixed == 0 && dynamic == 0 ? TakenLook.NONE : new TakenLook(fixed, dynamic);
+    }
+
+    // The look properties a look sets.
+    private static int lookProperties(Look look) {
+        int properties = 0;
+        if (look.style.color() != null || look.colors != null) properties |= LOOK_COLOR;
+        if (look.shadows != null || Platform.SHADOW_COLORS && StyleUtils.hasShadow(look.style)) {
+            properties |= LOOK_SHADOW;
+        }
+        for (final TextDecoration decoration : TextDecoration.values()) {
+            if (look.style.decoration(decoration) != TextDecoration.State.NOT_SET) {
+                properties |= 1 << decoration.ordinal();
+            }
+        }
+        return properties;
+    }
+
+    /**
+     * The look properties that a segment's color, style and shadow actions take from the codes
+     * before it: those their fixed values set, and those their values from placeholders may set.
+     *
+     * @param fixed   the properties fixed values set
+     * @param dynamic the properties values from placeholders may set
+     */
+    private record TakenLook(int fixed, int dynamic) {
+
+        private static final TakenLook NONE = new TakenLook(0, 0);
+    }
+
+    /**
+     * The codes the text of a segment starts with, and what the components around its pieces
+     * already give. The pieces carry the codes before the segment, except what its color, style
+     * or shadow action takes: a fixed value replaces those codes, and under a value from
+     * placeholders they fill what the value leaves unset, given by the segment.
+     *
+     * @param decorations           the decorations from codes
+     * @param color                 the color from codes, or null
+     * @param shadow                the shadow from codes, or null
+     * @param inheritedDecorations  the decorations the components around give
+     * @param inheritedColor        the color the components around give, or null
+     * @param inheritedShadow       the shadow the components around give, or null
+     */
+    private record SegmentStart(short decorations, TextColor color, ShadowColor shadow,
+                                short inheritedDecorations, TextColor inheritedColor,
+                                ShadowColor inheritedShadow) {
+
+        private static SegmentStart of(short decorations, TextColor color, ShadowColor shadow,
+                                       short inheritedDecorations, TextColor inheritedColor,
+                                       ShadowColor inheritedShadow, TakenLook taken) {
+            // Codes a fixed value replaces are as if they were not written.
+            decorations = StyleUtils.withDecorationsOf(decorations, inheritedDecorations, taken.fixed);
+            if ((taken.fixed & LOOK_COLOR) != 0) color = inheritedColor;
+            if ((taken.fixed & LOOK_SHADOW) != 0) shadow = inheritedShadow;
+            // Codes that fill under a value from placeholders come from the segment.
+            inheritedDecorations = StyleUtils.withDecorationsOf(inheritedDecorations, decorations, taken.dynamic);
+            if ((taken.dynamic & LOOK_COLOR) != 0) inheritedColor = color;
+            if ((taken.dynamic & LOOK_SHADOW) != 0) inheritedShadow = shadow;
+            return new SegmentStart(decorations, color, shadow, inheritedDecorations, inheritedColor, inheritedShadow);
+        }
     }
 
     // The token with a color, shadow or style action applied. A value with placeholders is read
@@ -1886,6 +2029,7 @@ final class Compiler {
         // Where the group's content starts in the source, and whether it holds a | of its own.
         private int contentStart;
         private boolean pipe;
+        private TakenLook taken;
 
         private void reset(
                 short outerDecorations,
@@ -1894,7 +2038,8 @@ final class Compiler {
                 short inheritedDecorations,
                 TextColor inheritedColor,
                 ShadowColor inheritedShadow,
-                int contentStart
+                int contentStart,
+                TakenLook taken
         ) {
             this.outerDecorations = outerDecorations;
             this.outerColor = outerColor;
@@ -1905,6 +2050,7 @@ final class Compiler {
             this.childCount = 0;
             this.contentStart = contentStart;
             this.pipe = false;
+            this.taken = taken;
         }
 
         private void add(Token token) {

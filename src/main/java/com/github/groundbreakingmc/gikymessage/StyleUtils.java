@@ -123,6 +123,24 @@ final class StyleUtils {
         return result;
     }
 
+    /**
+     * The decorations with the states of source for those in mask and of target for the rest.
+     *
+     * @param target the states kept outside the mask
+     * @param source the states taken inside the mask
+     * @param mask   a bit per decoration, at its ordinal
+     * @return the combined states
+     */
+    static short withDecorationsOf(short target, short source, int mask) {
+        short result = target;
+        for (final TextDecoration decoration : DECORATIONS) {
+            if ((mask & 1 << decoration.ordinal()) == 0) continue;
+            final int bits = MASK << decoration.ordinal() * BITS;
+            result = (short) (result & ~bits | source & bits);
+        }
+        return result;
+    }
+
     static short decorationDelta(short current, short inherited) {
         short result = 0;
         for (final TextDecoration decoration : DECORATIONS) {

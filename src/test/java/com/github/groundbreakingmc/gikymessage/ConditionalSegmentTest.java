@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -310,15 +311,15 @@ class ConditionalSegmentTest extends TextTestBase {
 
     @Test
     void aBranchStartsInTheStyleOfItsGroup() {
-        // &r cancels the style from outside the group, as it does without branches.
+        // &r ends the codes from outside the group, as it does without branches.
         final Component branch = bound("&c&l[A&r B|C](if:{x}) D").render(values("x", "1"));
         final Component group = bound("&c&l[A&r B](if:{x}) D").render(values("x", "1"));
         for (final String text : new String[]{"A", " B", " D"}) {
             assertEquals(colorOf(group, text), colorOf(branch, text), text);
         }
-        assertEquals(NamedTextColor.WHITE, colorOf(branch, " B"));
-        assertEquals(TextDecoration.State.FALSE, find(branch, " B").decoration(TextDecoration.BOLD));
-        assertEquals(NamedTextColor.WHITE, colorOf(bound("&c[A|&rB](if:{x})").render(values("x", "")), "B"));
+        assertNull(colorOf(branch, " B"));
+        assertEquals(TextDecoration.State.NOT_SET, find(branch, " B").decoration(TextDecoration.BOLD));
+        assertNull(colorOf(bound("&c[A|&rB](if:{x})").render(values("x", "")), "B"));
     }
 
     @Test

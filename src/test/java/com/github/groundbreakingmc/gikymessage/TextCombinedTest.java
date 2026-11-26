@@ -124,9 +124,11 @@ class TextCombinedTest extends TextTestBase {
         @DisplayName("Nested with colored outer text")
         void nestedColoredOuter() {
             assertRenders(
-                    Component.text("outer ", NamedTextColor.RED).clickEvent(ClickEvent.runCommand("/cmd"))
+                    Component.text("").clickEvent(ClickEvent.runCommand("/cmd"))
                             .children(List.of(
-                                    Component.text("inner").hoverEvent(HoverEvent.showText(Component.text("tip")))
+                                    Component.text("outer ", NamedTextColor.RED),
+                                    Component.text("inner", NamedTextColor.RED)
+                                            .hoverEvent(HoverEvent.showText(Component.text("tip")))
                             )),
                     "&c[outer [inner](show:tip)](run:/cmd)"
             );

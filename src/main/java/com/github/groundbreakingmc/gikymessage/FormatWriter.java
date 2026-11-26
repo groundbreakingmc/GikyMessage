@@ -195,27 +195,52 @@ final class FormatWriter {
     }
 
     // Adds an action to the list that starts at start; an empty value, which does nothing, is
-    // left out, since an action list does not take one.
+    // left out, since an action list does not take one. The value is escaped already, so only
+    // the quote around it, where it needs one, is escaped here.
     private void action(int start, String name, String value) {
         if (value.isEmpty()) return;
         if (this.out.length() > start) this.out.append(", ");
         this.out.append(name).append(':');
-        final boolean quoted = value.indexOf(',') >= 0 || value.indexOf(')') >= 0
+        final boolean quoted = !pairsParentheses(value)
                 || value.charAt(0) == '"' || value.charAt(0) == '\''
                 || value.charAt(0) == ' ' || value.charAt(value.length() - 1) == ' ';
         if (!quoted) {
             this.out.append(value);
             return;
         }
-        // Inside quotes only a backslash and the quote are escaped.
         final char quote = value.indexOf('"') >= 0 && value.indexOf('\'') < 0 ? '\'' : '"';
         this.out.append(quote);
         for (int index = 0; index < value.length(); index++) {
             final char character = value.charAt(index);
-            if (character == '\\' || character == quote) this.out.append('\\');
+            if (character == '\\' && index + 1 < value.length()) {
+                this.out.append(character).append(value.charAt(++index));
+                continue;
+            }
+            if (character == quote) this.out.append('\\');
             this.out.append(character);
         }
         this.out.append(quote);
+    }
+
+    // Whether a value can go without quotes: it has no comma and its parentheses are paired,
+    // escaped signs aside.
+    private static boolean pairsParentheses(String value) {
+        int depth = 0;
+        for (int index = 0; index < value.length(); index++) {
+            switch (value.charAt(index)) {
+                case '\\' -> index++;
+                case ',' -> {
+                    return false;
+                }
+                case '(' -> depth++;
+                case ')' -> {
+                    if (--depth < 0) return false;
+                }
+                default -> {
+                }
+            }
+        }
+        return depth == 0;
     }
 
     // The codes that turn the look written so far into the look of this style. A color code
@@ -294,19 +319,32 @@ final class FormatWriter {
         }
     }
 
-    // An action value with placeholders, which values cannot escape: other text stays as it is.
+    // An action value with placeholders: a backslash, a brace that would open a placeholder and
+    // a line break are escaped in the rest of it.
     private String values(String value) {
         final Matcher matcher = this.placeholders.matcher(value);
-        if (this.placeholders == BRACES || !matcher.find()) return value;
         final StringBuilder result = new StringBuilder(value.length());
         int position = 0;
-        do {
+        while (matcher.find()) {
             final String key = matcher.group(1);
             if (key == null || key.isEmpty() || key.indexOf('{') >= 0 || key.indexOf('}') >= 0) continue;
-            result.append(value, position, matcher.start()).append('{').append(key).append('}');
+            escapeValue(value, position, matcher.start(), result);
+            result.append('{').append(key).append('}');
             position = matcher.end();
-        } while (matcher.find());
-        return result.append(value, position, value.length()).toString();
+        }
+        escapeValue(value, position, value.length(), result);
+        return result.toString();
+    }
+
+    private static void escapeValue(String value, int start, int end, StringBuilder result) {
+        for (int index = start; index < end; index++) {
+            final char character = value.charAt(index);
+            switch (character) {
+                case '\\', '{' -> result.append('\\').append(character);
+                case '\n' -> result.append("\\n");
+                default -> result.append(character);
+            }
+        }
     }
 
     private static boolean hexFollows(String text, int start, int end) {

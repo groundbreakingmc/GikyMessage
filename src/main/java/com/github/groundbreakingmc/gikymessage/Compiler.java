@@ -68,6 +68,11 @@ final class Compiler {
     private static final int LOOK_SHADOW = 1 << 6;
     private static final int LOOK_ALL = (1 << 7) - 1;
 
+    /** The signs an action list reads, which a backslash makes part of a value. */
+    private static final String LIST_ESCAPES = ",()\"'";
+    /** The signs a backslash stands for in an action value: those of text and of the list. */
+    private static final String VALUE_ESCAPES = "[]{}\\|&#$" + LIST_ESCAPES;
+
     /** What a segment hidden while compiling is replaced with; it renders nothing. */
     private static final Token EMPTY_SEGMENT = new Token.Constant(Component.empty());
     /** Children of a branch, whose content is one compiled token. */
@@ -738,7 +743,7 @@ final class Compiler {
             if (valueless) {
                 // Any other action alone takes the text of the segment as a player reads it.
                 value = plainText(source, contentStart, contentEnd);
-                dynamic = value.indexOf('{') >= 0;
+                dynamic = hasPlaceholder(value);
                 if (value.isEmpty()) {
                     throw new TextFormatException("The " + name + " action takes the text of its segment, "
                             + "and this one has none", null);
@@ -768,8 +773,6 @@ final class Compiler {
                 int valueStart = -1;
                 int valueEnd = -1;
 
-                boolean dynamicValue = false;
-
                 if (position < actionEnd && (source[position] == '"' || source[position] == '\'')) {
                     quoted = true;
 
@@ -785,16 +788,10 @@ final class Compiler {
                             break;
                         }
 
-                        // Only quotes and backslashes are escaped here; \n, \[ and the rest are kept
-                        // for the value, so they work as they do without quotes.
-                        if (character == '\\' && position < actionEnd
-                                && (source[position] == '"' || source[position] == '\'' || source[position] == '\\')) {
-                            scratch.append(source[position++]);
+                        // Escapes are kept as written and resolved as without quotes.
+                        if (character == '\\' && position < actionEnd) {
+                            scratch.append(character).append(source[position++]);
                             continue;
-                        }
-
-                        if (detectDynamic && character == '{') {
-                            dynamicValue = true;
                         }
 
                         scratch.append(character);
@@ -811,16 +808,19 @@ final class Compiler {
                     quoted = false;
                     valueStart = position;
 
-                    // A comma inside paired parentheses belongs to the value.
+                    // A comma inside paired parentheses belongs to the value, and so does an
+                    // escaped one.
                     int depth = 0;
                     while (position < actionEnd && (source[position] != ',' || depth > 0)) {
                         final char character = source[position];
+                        if (character == '\\') {
+                            position = Math.min(position + 2, actionEnd);
+                            continue;
+                        }
                         if (character == '(') {
                             depth++;
                         } else if (character == ')') {
                             depth--;
-                        } else if (detectDynamic && character == '{') {
-                            dynamicValue = true;
                         }
 
                         position++;
@@ -848,8 +848,11 @@ final class Compiler {
                 }
 
                 value = quoted ? scratch.toString() : new String(source, valueStart, valueEnd - valueStart);
-                dynamic = dynamicValue;
+                dynamic = detectDynamic && hasPlaceholder(value);
             }
+            // A value with placeholders resolves its escapes as it is split into parts, and a
+            // condition as it is read; show is text of its own, so only the list's escapes go.
+            final String resolved = dynamic ? value : unescape(value, 0, value.length());
 
             switch (action) {
                 case ACTION_RUN, ACTION_SUGGEST, ACTION_URL, ACTION_COPY -> {
@@ -859,23 +862,23 @@ final class Compiler {
                         case ACTION_URL -> Token.EventContent.URL;
                         default -> Token.EventContent.COPY;
                     };
-                    selectedClickValue = value;
+                    selectedClickValue = resolved;
                     selectedClickDynamic = dynamic;
                 }
 
                 case ACTION_SHOW -> {
-                    showText = value;
+                    showText = listUnescape(value);
                     showDynamic = dynamic;
                 }
 
                 case ACTION_INSERT -> {
-                    insertionValue = value;
+                    insertionValue = resolved;
                     insertionDynamic = dynamic;
                 }
 
-                case ACTION_PHASE -> phaseValue = value;
+                case ACTION_PHASE -> phaseValue = resolved;
 
-                case ACTION_TRANSFORM -> transformValue = value;
+                case ACTION_TRANSFORM -> transformValue = resolved;
 
                 case ACTION_IF, ACTION_ELSE_IF -> {
                     ifValue = value;
@@ -887,24 +890,24 @@ final class Compiler {
                     unlessDynamic = dynamic;
                 }
 
-                case ACTION_FONT -> fontValue = value;
+                case ACTION_FONT -> fontValue = resolved;
 
-                case ACTION_ATLAS -> atlasValue = value;
+                case ACTION_ATLAS -> atlasValue = resolved;
 
                 case ACTION_HEAD, ACTION_FLAT_HEAD, ACTION_SPRITE, ACTION_LANG -> {
                     selectedContentType = action;
-                    selectedContentValue = value;
+                    selectedContentValue = resolved;
                     // A sprite key is read as it is.
                     selectedContentDynamic = dynamic && action != ACTION_SPRITE;
                 }
 
                 case ACTION_STYLE -> {
-                    styleValue = value;
+                    styleValue = resolved;
                     styleDynamic = dynamic;
                 }
 
                 case ACTION_FORCE_STYLE -> {
-                    forceStyleValue = value;
+                    forceStyleValue = resolved;
                     forceStyleDynamic = dynamic;
                 }
             }
@@ -1238,8 +1241,9 @@ final class Compiler {
     }
 
     /**
-     * The text of a segment as a player reads it: codes and the brackets and actions of nested
-     * segments are left out and escapes are resolved, while placeholders stay as written.
+     * The text of a segment as a player reads it, written as an action value: codes and the
+     * brackets and actions of nested segments are left out and escapes are resolved, while
+     * placeholders stay as written and a backslash or a brace of the text stays escaped.
      */
     private static String plainText(char[] src, int start, int end) {
         final boolean[] segments = segmentBrackets(src, start, end);
@@ -1247,28 +1251,34 @@ final class Compiler {
         boolean noMorePlaceholders = false;
         for (int index = start; index < end; index++) {
             final char character = src[index];
-            if (character == '\\' && index + 1 < end) {
-                final char escaped = src[index + 1];
+            if (character == '\\') {
+                final char escaped = index + 1 < end ? src[index + 1] : 0;
                 switch (escaped) {
                     case 'n' -> text.append('\n');
-                    case '[', ']', '{', '}', '\\', '|', '&', '#', '$' -> text.append(escaped);
+                    case '[', ']', '}', '|', '&', '#', '$' -> text.append(escaped);
+                    case '{', '\\' -> text.append('\\').append(escaped);
                     default -> {
-                        text.append(character);
+                        // A backslash the text shows.
+                        text.append("\\\\");
                         continue;
                     }
                 }
                 index++;
                 continue;
             }
-            if (character == '{' && !noMorePlaceholders) {
-                int close = index + 1;
-                while (close < end && src[close] != '}') close++;
-                if (close < end) {
-                    text.append(src, index, close + 1 - index);
-                    index = close;
-                    continue;
+            if (character == '{') {
+                if (!noMorePlaceholders) {
+                    int close = index + 1;
+                    while (close < end && src[close] != '}') close++;
+                    if (close < end) {
+                        text.append(src, index, close + 1 - index);
+                        index = close;
+                        continue;
+                    }
+                    noMorePlaceholders = true;
                 }
-                noMorePlaceholders = true;
+                text.append("\\{");
+                continue;
             }
             if (segments[index - start]) {
                 if (character == ']') index = findClosingParen(src, index + 1);
@@ -1403,7 +1413,7 @@ final class Compiler {
         return result;
     }
 
-    // The values of a right side, split at every | outside placeholders; \| stays a |.
+    // The values of a right side, split at every | outside placeholders; \| is a | of a value.
     private static List<String> options(String side) {
         final List<String> options = new ArrayList<>(2);
         int braces = 0;
@@ -1417,11 +1427,11 @@ final class Compiler {
             } else if (character == '}') {
                 if (braces > 0) braces--;
             } else if (braces == 0 && character == '|') {
-                options.add(side.substring(optionStart, index).strip().replace("\\|", "|"));
+                options.add(side.substring(optionStart, index).strip());
                 optionStart = index + 1;
             }
         }
-        options.add(side.substring(optionStart).strip().replace("\\|", "|"));
+        options.add(side.substring(optionStart).strip());
         return options;
     }
 
@@ -1444,7 +1454,8 @@ final class Compiler {
     }
 
     private static DynamicValue parts(String value, boolean dynamic, PlaceholderTable placeholders) {
-        return dynamic ? parseDynamicValue(value, placeholders) : new DynamicValue(new String[]{value}, Token.NO_PH);
+        return dynamic ? parseDynamicValue(value, placeholders)
+                : new DynamicValue(new String[]{unescape(value, 0, value.length())}, Token.NO_PH);
     }
 
     // The first comparison operator outside braces, as its index times 8 plus its code, or -1.
@@ -1513,15 +1524,15 @@ final class Compiler {
         }
     }
 
+    // Splits an action value into text and placeholders; the text resolves its escapes.
     private static DynamicValue parseDynamicValue(String value, PlaceholderTable placeholders) {
         String[] staticParts = new String[INITIAL_PLACEHOLDER_CAPACITY + 1];
         int[] placeholderIndices = new int[INITIAL_PLACEHOLDER_CAPACITY];
         int count = 0;
         int offset = 0;
 
-        while (offset < value.length()) {
-            final int start = value.indexOf('{', offset);
-            if (start == -1) break;
+        int start = placeholderStart(value, 0);
+        while (start != -1) {
             final int end = value.indexOf('}', start + 1);
             if (end == -1) break;
 
@@ -1529,12 +1540,13 @@ final class Compiler {
                 placeholderIndices = Arrays.copyOf(placeholderIndices, placeholderIndices.length << 1);
                 staticParts = Arrays.copyOf(staticParts, staticParts.length << 1);
             }
-            staticParts[count] = start == offset ? null : value.substring(offset, start);
+            staticParts[count] = start == offset ? null : unescape(value, offset, start);
             placeholderIndices[count++] = placeholders.intern(value, start + 1, end - start - 1);
             offset = end + 1;
+            start = placeholderStart(value, offset);
         }
 
-        final String tail = offset == value.length() ? null : value.substring(offset);
+        final String tail = offset == value.length() ? null : unescape(value, offset, value.length());
         int staticCount = tail == null ? count : count + 1;
         while (staticCount > 0 && tail == null && staticParts[staticCount - 1] == null) {
             staticCount--;
@@ -1549,6 +1561,72 @@ final class Compiler {
                 ? Token.NO_PH
                 : Arrays.copyOf(placeholderIndices, count);
         return new DynamicValue(resultStatic, resultIndices);
+    }
+
+    // The { that opens the first placeholder of an action value from index, or -1.
+    private static int placeholderStart(String value, int index) {
+        for (; index < value.length(); index++) {
+            final char character = value.charAt(index);
+            if (character == '\\') index++;
+            else if (character == '{') return value.indexOf('}', index + 1) == -1 ? -1 : index;
+        }
+        return -1;
+    }
+
+    // Whether an action value has a placeholder.
+    private static boolean hasPlaceholder(String value) {
+        return placeholderStart(value, 0) != -1;
+    }
+
+    /**
+     * The text of an action value with its escapes resolved: {@code \n} is a line break, and a
+     * backslash before a sign that the format or an action list reads stands for that sign. Any
+     * other backslash stays, so a path such as {@code C:\Users} needs none.
+     */
+    private static String unescape(String value, int start, int end) {
+        final int first = value.indexOf('\\', start);
+        if (first == -1 || first >= end) return value.substring(start, end);
+        final StringBuilder text = new StringBuilder(end - start);
+        text.append(value, start, first);
+        for (int index = first; index < end; index++) {
+            final char character = value.charAt(index);
+            if (character == '\\' && index + 1 < end) {
+                final char escaped = value.charAt(index + 1);
+                if (escaped == 'n') {
+                    text.append('\n');
+                    index++;
+                    continue;
+                }
+                if (VALUE_ESCAPES.indexOf(escaped) >= 0) {
+                    text.append(escaped);
+                    index++;
+                    continue;
+                }
+            }
+            text.append(character);
+        }
+        return text.toString();
+    }
+
+    /**
+     * The value of show with the escapes of the action list resolved. Its other escapes stay
+     * for its text, which is compiled as a template of its own.
+     */
+    private static String listUnescape(String value) {
+        if (value.indexOf('\\') == -1) return value;
+        final StringBuilder text = new StringBuilder(value.length());
+        for (int index = 0; index < value.length(); index++) {
+            final char character = value.charAt(index);
+            if (character == '\\' && index + 1 < value.length()) {
+                final char escaped = value.charAt(index + 1);
+                if (LIST_ESCAPES.indexOf(escaped) < 0) text.append(character);
+                text.append(escaped);
+                index++;
+                continue;
+            }
+            text.append(character);
+        }
+        return text.toString();
     }
 
     // Compares a character range with a string without allocating a substring.
@@ -1617,9 +1695,7 @@ final class Compiler {
     }
 
     private static HoverEvent<?> buildStaticHover(String show) {
-        if (show != null && !show.contains("{"))
-            return HoverEvent.showText(Text.of(show).render());
-        return null;
+        return HoverEvent.showText(Text.of(show).render());
     }
 
     private static Token buildRootToken(Token[] tokens, int count, boolean canHoistRootStyle) {
@@ -1726,8 +1802,8 @@ final class Compiler {
             if (position < end && (src[position] == '"' || src[position] == '\'')) {
                 final char quote = src[position++];
                 while (position < end && src[position] != quote) {
-                    if (src[position] == '\\' && position + 1 < end && (src[position + 1] == '"'
-                            || src[position + 1] == '\'' || src[position + 1] == '\\')) {
+                    if (src[position] == '\\' && position + 1 < end) {
+                        if (look) value.append(src[position]);
                         position++;
                     }
                     if (look) value.append(src[position]);
@@ -1738,21 +1814,24 @@ final class Compiler {
                 final int valueStart = position;
                 int depth = 0;
                 while (position < end && (src[position] != ',' || depth > 0)) {
-                    if (src[position] == '(') depth++;
+                    if (src[position] == '\\') position++;
+                    else if (src[position] == '(') depth++;
                     else if (src[position] == ')') depth--;
                     position++;
                 }
+                position = Math.min(position, end);
                 int valueEnd = position;
                 while (valueEnd > valueStart && src[valueEnd - 1] == ' ') valueEnd--;
                 if (look) value.append(src, valueStart, valueEnd - valueStart);
             }
             if (!look) continue;
 
-            if (value.indexOf("{") >= 0) {
+            final String raw = value.toString();
+            if (hasPlaceholder(raw)) {
                 // A value from placeholders may take anything a style can set.
                 dynamic = LOOK_ALL;
             } else {
-                final Look parsed = Look.parse(value.toString(), 0f);
+                final Look parsed = Look.parse(unescape(raw, 0, raw.length()), 0f);
                 if (parsed != null) fixed |= lookProperties(parsed);
             }
         }
@@ -1891,7 +1970,8 @@ final class Compiler {
     // Finds the ) that closes the action list opened at start. The list is read the way its
     // actions are: a quote opens a quoted value only as the first character of a value, so an
     // apostrophe inside an unquoted value, as in show:Don't, is ordinary text. Parentheses
-    // inside an unquoted value are paired, as in url:en.wikipedia.org/wiki/Java_(language).
+    // inside an unquoted value are paired, as in url:en.wikipedia.org/wiki/Java_(language), and
+    // an escaped sign, as in show:Sad :\), is part of the value.
     private static int findClosingParen(char[] src, int start) {
         int pos = start + 1;
         final int len = src.length;
@@ -1906,6 +1986,9 @@ final class Compiler {
                     inName = false;
                     valueStart = true;
                 }
+            } else if (c == '\\') {
+                valueStart = false;
+                pos++;
             } else if (c == '(') {
                 valueStart = false;
                 depth++;

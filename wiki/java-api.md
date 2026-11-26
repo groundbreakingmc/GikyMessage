@@ -4,9 +4,9 @@
 
 **On this page:** [a complete example](#a-complete-example) · [reporting
 values](#reporting-values) · [your own contexts](#contexts-other-than-a-player) · [rendering
-often](#rendering-often) · [checking configs](#checking-configs-with-keys) · [threads](#threads) ·
-[errors](#errors) · [version requirements](#version-requirements) · [adding it to a
-project](#adding-it-to-a-project)
+often](#rendering-often) · [checking configs](#checking-configs-with-keys) ·
+[components](#components-as-format-strings) · [threads](#threads) · [errors](#errors) · [version
+requirements](#version-requirements) · [adding it to a project](#adding-it-to-a-project)
 
 ## A complete example
 
@@ -226,6 +226,30 @@ for (String key : join.keys()) {
 ```
 
 An empty list means `render()` always returns the same component.
+
+## Components as format strings
+
+`Text.of(Component)` compiles a component the way `Text.of(String)` compiles a string. Under the
+hood `Text.format(Component)` writes it as a format string, which you can also save to a config:
+
+```java
+Component welcome = MiniMessage.miniMessage().deserialize("<gold><bold>Shop</bold> is open, <player>");
+String format = Text.format(welcome, Pattern.compile("<([a-z_]+)>"));
+// &6&lShop&6 is open, {player}
+Text<Player> text = Text.of(welcome, Pattern.compile("<([a-z_]+)>"), PLACEHOLDERS::get);
+```
+
+Placeholders are found in the component's text by a pattern with the key in group 1. Without one,
+text in braces such as `{player}` is a placeholder. Use `%([^%]+)%` for `%player%`. MiniMessage
+keeps a tag it doesn't know, such as `<player>`, as text, so `<([a-z_]+)>` finds it. All other text
+stays as it reads: `&c` in a component's text is shown as `&c`, not turned into a code.
+
+The format string looks and acts the same as the component. Codes can only switch a decoration on,
+so one that the component switches off, like `<!bold>`, is simply left out. Where the component
+switches a decoration off for a parent's sake, such as the italic of item lore, remove that
+decoration in code instead. Keybinds, scores, selectors, NBT values, translation arguments, items
+and entities on hover, and clicks other than commands, links, copying and pages have no format
+string: `Text.format` throws `TextFormatException` for them.
 
 ## Threads
 

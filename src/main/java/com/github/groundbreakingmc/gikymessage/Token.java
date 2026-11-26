@@ -344,7 +344,7 @@ interface Token {
         }
     }
 
-    // The look of a color, shadow or style action applied to its content: with force throughout
+    // The look of a style or force-style action applied to its content: with force throughout
     // the content, otherwise only where the content's text leaves it unset. A value with
     // placeholders is read on each render; the looks of its last values are kept.
     final class LookContent implements Token {
@@ -354,7 +354,6 @@ interface Token {
         private final Token content;
         // The fixed value, or null for one with placeholders.
         private final Look look;
-        private final byte kind;
         private final String[] staticParts;
         private final int[] placeholderIndices;
         private final float phase;
@@ -370,19 +369,18 @@ interface Token {
                 return withRootStyle(content, StyleUtils.resetsShadow(look.style)
                         ? StyleUtils.withoutShadow(look.style) : look.style);
             }
-            return new LookContent(content, look, (byte) -1, NO_PARTS, NO_PH, 0f, force);
+            return new LookContent(content, look, NO_PARTS, NO_PH, 0f, force);
         }
 
-        static Token create(Token content, byte kind, String[] staticParts, int[] placeholderIndices,
-                            float phase, boolean force) {
-            return new LookContent(content, null, kind, staticParts, placeholderIndices, phase, force);
+        static Token create(Token content, String[] staticParts, int[] placeholderIndices, float phase,
+                            boolean force) {
+            return new LookContent(content, null, staticParts, placeholderIndices, phase, force);
         }
 
-        private LookContent(Token content, Look look, byte kind, String[] staticParts, int[] placeholderIndices,
+        private LookContent(Token content, Look look, String[] staticParts, int[] placeholderIndices,
                             float phase, boolean force) {
             this.content = content;
             this.look = look;
-            this.kind = kind;
             this.staticParts = staticParts;
             this.placeholderIndices = placeholderIndices;
             this.phase = phase;
@@ -403,7 +401,7 @@ interface Token {
             final int slot = value.hashCode() & (CACHE_SIZE - 1);
             final Look cached = this.looks.get(slot);
             if (cached != null && cached.source.equals(value)) return cached;
-            final Look parsed = Look.parse(this.kind, value, this.phase);
+            final Look parsed = Look.parse(value, this.phase);
             final Look look = parsed != null ? parsed : new Look(value, Style.empty(), null, null);
             this.looks.set(slot, look);
             return look;

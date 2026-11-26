@@ -209,11 +209,6 @@ final class StyleUtils {
         return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
     }
 
-    // Returns null unless the entire value denotes one color.
-    static TextColor parseColor(String value) {
-        return parseColor(value, 0, value.length());
-    }
-
     private static TextColor parseColor(String value, int start, int end) {
         final int length = end - start;
         if (length == 0) return null;
@@ -245,31 +240,6 @@ final class StyleUtils {
             return textColorOf(rgb);
         }
         return NamedTextColor.NAMES.value(value.substring(start, end).toLowerCase(java.util.Locale.ROOT));
-    }
-
-    // A color value: one color, or two or more joined by -, such as #ff5555-#5555ff or c-e.
-    // Returns null for any other text.
-    static Look parseColorLook(String value, float phase) {
-        final TextColor color = parseColor(value);
-        if (color != null) return new Look(value, Style.style(color), null, null);
-        final int[] stops = colorStops(value, 0, value.length());
-        return stops == null ? null : new Look(value, Style.empty(), new Look.Gradient(stops, false, phase), null);
-    }
-
-    // A shadow value: none, or shadows joined by -, each as in text with or without $ and #, such
-    // as $#ff5555, #ff5555:80 or ff5555. Returns null for any other text. Where the platform has
-    // no shadow colors, a valid value gives an empty look: the compiler rejects a fixed one there.
-    static Look parseShadowLook(String value, float phase) {
-        if (value.equals("none")) {
-            return new Look(value, Platform.SHADOW_COLORS ? Shadows.noneStyle() : Style.empty(), null, null);
-        }
-        final char[] chars = value.toCharArray();
-        if (shadowsEnd(chars, 0) != chars.length) return null;
-        if (!Platform.SHADOW_COLORS) return new Look(value, Style.empty(), null, null);
-        final int[] stops = shadowValues(chars, 0, chars.length);
-        return stops.length == 1
-                ? new Look(value, shadowStyle(stops[0]), null, null)
-                : new Look(value, Style.empty(), null, new Look.Gradient(stops, true, phase));
     }
 
     // A style value. Returns null for invalid formatting; empty input produces an empty look.
@@ -538,10 +508,6 @@ final class StyleUtils {
 
         private static Style with(Style style, ShadowColor shadowColor) {
             return style.shadowColor(shadowColor);
-        }
-
-        private static Style noneStyle() {
-            return Style.style().shadowColor(ShadowColor.none()).build();
         }
     }
 }

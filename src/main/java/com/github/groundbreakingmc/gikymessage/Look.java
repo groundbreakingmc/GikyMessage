@@ -5,18 +5,12 @@ import net.kyori.adventure.text.format.Style;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 
 /**
- * The value of a color, shadow or style action: a style applied to the segment as a whole, and
- * gradients of text colors and of shadows, each spread over the characters of the segment. A
- * color or a shadow is either in the style or a gradient, never both.
+ * The value of a style action, space-separated colors, decorations, shadows and {@code reset}:
+ * a style applied to the segment as a whole, and gradients of text colors and of shadows, each
+ * spread over the characters of the segment. A color or a shadow is either in the style or a
+ * gradient, never both.
  */
 final class Look {
-
-    /** A {@code color} value: one color or a gradient of them. */
-    static final byte COLOR = 0;
-    /** A {@code shadow} value: {@code none}, one shadow or a gradient of them. */
-    static final byte SHADOW = 1;
-    /** A {@code style} value: space-separated colors, decorations, shadows and {@code reset}. */
-    static final byte STYLE = 2;
 
     /** The value this look was read from, or null for one built while compiling. */
     final String source;
@@ -40,19 +34,14 @@ final class Look {
     }
 
     /**
-     * Reads a value of the given kind.
+     * Reads a style value.
      *
-     * @param kind  {@link #COLOR}, {@link #SHADOW} or {@link #STYLE}
      * @param value the value as written
      * @param phase the shift of the segment's gradients, a fraction of a cycle in [0, 1)
      * @return the look, or null when the value is invalid
      */
-    static Look parse(byte kind, String value, float phase) {
-        return switch (kind) {
-            case COLOR -> StyleUtils.parseColorLook(value, phase);
-            case SHADOW -> StyleUtils.parseShadowLook(value, phase);
-            default -> StyleUtils.parseStyleLook(value, phase);
-        };
+    static Look parse(String value, float phase) {
+        return StyleUtils.parseStyleLook(value, phase);
     }
 
     boolean isEmpty() {

@@ -35,20 +35,16 @@ final class Compiler {
     private static final byte ACTION_HEAD = 7;
     private static final byte ACTION_SPRITE = 8;
     private static final byte ACTION_PAGE = 9;
-    private static final byte ACTION_COLOR = 10;
-    private static final byte ACTION_STYLE = 11;
-    private static final byte ACTION_FONT = 12;
-    private static final byte ACTION_LANG = 13;
-    private static final byte ACTION_PHASE = 14;
-    private static final byte ACTION_IF = 15;
-    private static final byte ACTION_UNLESS = 16;
-    private static final byte ACTION_TRANSFORM = 17;
-    private static final byte ACTION_SHADOW = 18;
-    private static final byte ACTION_FORCE_COLOR = 19;
-    private static final byte ACTION_FORCE_STYLE = 20;
-    private static final byte ACTION_FORCE_SHADOW = 21;
-    private static final byte ACTION_ATLAS = 22;
-    private static final byte ACTION_FLAT_HEAD = 23;
+    private static final byte ACTION_STYLE = 10;
+    private static final byte ACTION_FONT = 11;
+    private static final byte ACTION_LANG = 12;
+    private static final byte ACTION_PHASE = 13;
+    private static final byte ACTION_IF = 14;
+    private static final byte ACTION_UNLESS = 15;
+    private static final byte ACTION_TRANSFORM = 16;
+    private static final byte ACTION_FORCE_STYLE = 17;
+    private static final byte ACTION_ATLAS = 18;
+    private static final byte ACTION_FLAT_HEAD = 19;
 
     /** The actions done on a click, a bit per action code. */
     private static final int CLICK_ACTIONS =
@@ -626,7 +622,7 @@ final class Compiler {
             short inheritedDecorations,
             TextColor inheritedColor,
             ShadowColor inheritedShadow,
-            // What the segment's color, style and shadow actions take from the codes before it.
+            // What the segment's style action takes from the codes before it.
             TakenLook taken,
             // Where the content of the segment is in the source, and whether it holds a | of its
             // own; such content is split into branches when the segment has conditions.
@@ -650,20 +646,8 @@ final class Compiler {
         String styleValue = null;
         boolean styleDynamic = false;
 
-        String colorValue = null;
-        boolean colorDynamic = false;
-
-        String shadowValue = null;
-        boolean shadowDynamic = false;
-
-        String forceColorValue = null;
-        boolean forceColorDynamic = false;
-
         String forceStyleValue = null;
         boolean forceStyleDynamic = false;
-
-        String forceShadowValue = null;
-        boolean forceShadowDynamic = false;
 
         String showText = null;
         boolean showDynamic = false;
@@ -772,8 +756,7 @@ final class Compiler {
                             ACTION_COPY,
                             ACTION_INSERT,
                             ACTION_SHOW,
-                            ACTION_HEAD, ACTION_FLAT_HEAD, ACTION_COLOR, ACTION_STYLE, ACTION_SHADOW, ACTION_FORCE_COLOR,
-                            ACTION_FORCE_STYLE, ACTION_FORCE_SHADOW, ACTION_LANG,
+                            ACTION_HEAD, ACTION_FLAT_HEAD, ACTION_STYLE, ACTION_FORCE_STYLE, ACTION_LANG,
                             ACTION_IF, ACTION_UNLESS -> true;
 
                     default -> false;
@@ -927,29 +910,9 @@ final class Compiler {
                     styleDynamic = dynamic;
                 }
 
-                case ACTION_COLOR -> {
-                    colorValue = value;
-                    colorDynamic = dynamic;
-                }
-
-                case ACTION_SHADOW -> {
-                    shadowValue = value;
-                    shadowDynamic = dynamic;
-                }
-
-                case ACTION_FORCE_COLOR -> {
-                    forceColorValue = value;
-                    forceColorDynamic = dynamic;
-                }
-
                 case ACTION_FORCE_STYLE -> {
                     forceStyleValue = value;
                     forceStyleDynamic = dynamic;
-                }
-
-                case ACTION_FORCE_SHADOW -> {
-                    forceShadowValue = value;
-                    forceShadowDynamic = dynamic;
                 }
             }
         }
@@ -1053,23 +1016,15 @@ final class Compiler {
             ), transforms);
         }
 
-        // color and shadow fill only what the segment's text leaves unset, so they go first and
-        // style fills the rest. The forced ones override everything, the most specific last.
-        // phase shifts every gradient of the segment.
+        // style fills only what the segment's text leaves unset, force-style overrides
+        // everything. phase shifts every gradient of the segment.
         final float phase = parsePhase(phaseValue);
-        contentToken = withLook(contentToken, Look.SHADOW, shadowValue, shadowDynamic, false, phase, placeholders);
-        contentToken = withLook(contentToken, Look.COLOR, colorValue, colorDynamic, false, phase, placeholders);
-        contentToken = withLook(contentToken, Look.STYLE, styleValue, styleDynamic, false, phase, placeholders);
+        contentToken = withLook(contentToken, styleValue, styleDynamic, false, phase, placeholders);
         if (!filledCodes.isEmpty()) {
             contentToken = Token.LookContent.create(contentToken, new Look(null, filledCodes, null, null), false,
                     isDynamic(contentToken));
         }
-        contentToken = withLook(contentToken, Look.STYLE, forceStyleValue, forceStyleDynamic, true, phase,
-                placeholders);
-        contentToken = withLook(contentToken, Look.COLOR, forceColorValue, forceColorDynamic, true, phase,
-                placeholders);
-        contentToken = withLook(contentToken, Look.SHADOW, forceShadowValue, forceShadowDynamic, true, phase,
-                placeholders);
+        contentToken = withLook(contentToken, forceStyleValue, forceStyleDynamic, true, phase, placeholders);
 
         final Token segment;
         if (!clickDynamic && !showDynamic && !insertionDynamic) {
@@ -1680,9 +1635,8 @@ final class Compiler {
     }
 
     /**
-     * Reads what the color, style and shadow actions of an action list take from the codes
-     * before their segment. Only these actions are read; mistakes in the list are reported when
-     * the segment is built.
+     * Reads what the style action of an action list takes from the codes before its segment.
+     * Only this action is read; mistakes in the list are reported when the segment is built.
      */
     private static TakenLook takenLook(char[] src, int start, int end) {
         int fixed = 0;
@@ -1697,7 +1651,7 @@ final class Compiler {
             if (position >= end || src[position] == ',') continue;
 
             final byte action = actionType(src, nameStart, nameEnd - nameStart);
-            final boolean look = action == ACTION_COLOR || action == ACTION_STYLE || action == ACTION_SHADOW;
+            final boolean look = action == ACTION_STYLE;
             position++;
             while (position < end && src[position] == ' ') position++;
 
@@ -1729,11 +1683,10 @@ final class Compiler {
             if (!look) continue;
 
             if (value.indexOf("{") >= 0) {
-                // A value from placeholders may take anything its kind can set.
-                dynamic |= action == ACTION_COLOR ? LOOK_COLOR : action == ACTION_SHADOW ? LOOK_SHADOW : LOOK_ALL;
+                // A value from placeholders may take anything a style can set.
+                dynamic = LOOK_ALL;
             } else {
-                final byte kind = action == ACTION_COLOR ? Look.COLOR : action == ACTION_SHADOW ? Look.SHADOW : Look.STYLE;
-                final Look parsed = Look.parse(kind, value.toString(), 0f);
+                final Look parsed = Look.parse(value.toString(), 0f);
                 if (parsed != null) fixed |= lookProperties(parsed);
             }
         }
@@ -1756,11 +1709,11 @@ final class Compiler {
     }
 
     /**
-     * The look properties that a segment's color, style and shadow actions take from the codes
-     * before it: those their fixed values set, and those their values from placeholders may set.
+     * The look properties that a segment's style action takes from the codes before it: those
+     * its fixed value sets, or all of them for a value from placeholders.
      *
-     * @param fixed   the properties fixed values set
-     * @param dynamic the properties values from placeholders may set
+     * @param fixed   the properties a fixed value sets
+     * @param dynamic the properties a value from placeholders may set
      */
     private record TakenLook(int fixed, int dynamic) {
 
@@ -1769,8 +1722,8 @@ final class Compiler {
 
     /**
      * The codes the text of a segment starts with, and what the components around its pieces
-     * already give. The pieces carry the codes before the segment, except what its color, style
-     * or shadow action takes: a fixed value replaces those codes, and under a value from
+     * already give. The pieces carry the codes before the segment, except what its style action
+     * takes: a fixed value replaces those codes, and under a value from
      * placeholders they fill what the value leaves unset, given by the segment.
      *
      * @param decorations           the decorations from codes
@@ -1799,26 +1752,22 @@ final class Compiler {
         }
     }
 
-    // The token with a color, shadow or style action applied. A value with placeholders is read
-    // on each render, and an invalid one there leaves the look as it was.
-    private static Token withLook(Token content, byte kind, String raw, boolean dynamic, boolean force,
+    // The token with a style or force-style action applied. A value with placeholders is read
+    // on each render, and an invalid one there leaves the look as it was: the plugin that
+    // reports the value checks it.
+    private static Token withLook(Token content, String raw, boolean dynamic, boolean force,
                                   float phase, PlaceholderTable placeholders) {
         if (raw == null) return content;
         if (dynamic) {
-            // Without shadow colors a shadow from a placeholder is left out, like an invalid one.
-            if (kind == Look.SHADOW && !Platform.SHADOW_COLORS) return content;
             final DynamicValue value = parseDynamicValue(raw, placeholders);
-            return Token.LookContent.create(content, kind, value.staticParts, value.placeholderIndices, phase, force);
+            return Token.LookContent.create(content, value.staticParts, value.placeholderIndices, phase, force);
         }
-        final Look look = Look.parse(kind, raw, phase);
+        final Look look = Look.parse(raw, phase);
         if (look == null) {
-            final String name = kind == Look.COLOR ? "color" : kind == Look.SHADOW ? "shadow" : "style";
-            throw new TextFormatException("Invalid " + (force ? "force-" : "") + name + " value: " + raw, null);
+            throw new TextFormatException("Invalid " + (force ? "force-" : "") + "style value: " + raw, null);
         }
         // Only a shadow puts a $ into a valid style.
-        if (!Platform.SHADOW_COLORS && (kind == Look.SHADOW || kind == Look.STYLE && raw.indexOf('$') >= 0)) {
-            throw unsupported("Shadow colors", "4.18");
-        }
+        if (!Platform.SHADOW_COLORS && raw.indexOf('$') >= 0) throw unsupported("Shadow colors", "4.18");
         if (look.isEmpty()) return content;
         return Token.LookContent.create(content, look, force, isDynamic(content));
     }
@@ -1933,8 +1882,8 @@ final class Compiler {
     // Each name sits at the index of its action code.
     private static final String[] ACTION_NAMES = {
             null, "run", "suggest", "url", "copy", "insert", "show", "head", "sprite", "page",
-            "color", "style", "font", "lang", "phase", "if", "unless", "transform",
-            "shadow", "force-color", "force-style", "force-shadow", "atlas", "flat-head"
+            "style", "font", "lang", "phase", "if", "unless", "transform", "force-style", "atlas",
+            "flat-head"
     };
 
     private static byte actionType(char[] source, int offset, int length) {

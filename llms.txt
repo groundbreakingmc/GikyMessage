@@ -126,19 +126,31 @@ The names are the ones `style:` accepts, in any case. `grey` and `dark_grey` are
 - `run`, `suggest`, `url`, `copy`, `insert`, `head` and `flat-head` may be written without a
   value: then they take the segment's text as the player reads it, codes and nested segments'
   actions left out, placeholders read: `[&e&nplay.example.com](copy)`,
-  `[&e/spawn](suggest, show:&7Teleport)`, `[{player}](head)`. `if` without a value is in
-  section 4. Any other action without a value, and an empty value such as `show:` or `font:""`, is
-  a load error.
-- Quote a value that contains `,` or a `)` without its `(`, with `"…"` or `'…'`. Parentheses in
+  `[&e/spawn](suggest, show:&7Teleport)`, `[{player}](head)`. An escaped `\{` in the text stays a
+  literal brace in the value: `[a\{b}](copy)` copies `a{b}`. `if` and `else-if` without a value are
+  in section 4; `else` never takes a value. Any other action without a value, and an empty value
+  such as `show:` or `font:""`, is a load error.
+- Quote a value that contains `,` or a `)` without its `(`, with `"…"` or `'…'`, or escape the sign:
+  `run:"/say a, b"`, `show:Sad :\)`. Quotes are the more readable way for commas. Parentheses in
   pairs, and commas between them, belong to the value: `url:en.wikipedia.org/wiki/Java_(language)`.
 - A quote opens a quoted value only as the first character of a value. Anywhere else `'` and `"` are
   ordinary characters, so `show:Don't click` needs no quotes. Inside a quoted value the other kind
   of quote is ordinary too: `show:"&7It's free, try it"`.
-- Inside quotes `\"` and `\'` give a quote and `\\` gives `\`. Every other backslash stays, so `\n`,
-  `\[` and the other escapes of section 6 work inside quotes as they do without them. A quoted value
-  keeps its leading and trailing spaces. Text after the closing quote is a load error.
-- Each action is given once; a repeated action is a load error, except `if` and `unless` in a
-  segment with branches (section 4).
+- Every action value, quoted or not, takes the escapes of section 6: `\{` `\}` give a brace that
+  is not a placeholder (`run:/tellraw @a \{"text":"hi"}`), `\\` gives `\`, `\n` a line break, and
+  `\[` `\]` `\|` `\&` `\#` `\$` work as in text. `\,` `\(` `\)` `\"` `\'` give that sign, which then
+  doesn't end the value, isn't paired and doesn't open or close quotes: `run:/say a\, b`. Any other
+  backslash stays as written: `run:/say C:\Users`.
+- `\n` is a line break in `run`, `suggest`, `copy` and every other value; write `\\n` for the two
+  characters `\n`, as in the JSON of `/tellraw`: `run:/tellraw @a \{"text":"a\\nb"}`. Escape the
+  first `{` of such JSON: text in unescaped braces is read as a placeholder.
+- `show:` is GikyMessage text itself: the action list resolves only `\,` `\(` `\)` `\"` `\'` and
+  passes the other escapes to the tooltip, where they work as in text. Nothing is doubled:
+  `show:&7R\&D\nLine two`.
+- Inside quotes only the quote itself must be escaped, `\"` or `\'`; everything else works as without
+  quotes. A quoted value keeps its leading and trailing spaces. Text after the closing quote is a
+  load error.
+- Each action is given once; a repeated action, `if` and `unless` included, is a load error.
 - `force-style` wins over `style`: `[Text](style:red, force-style:blue)` is blue.
 - One click action per segment: two of `run`, `suggest`, `url`, `copy`, `page` are a load error.
 - One content action per segment: two of `head`, `flat-head`, `sprite`, `lang` are a load error.
@@ -168,7 +180,8 @@ The names are the ones `style:` accepts, in any case. `grey` and `dark_grey` are
 | `sprite` | key of a texture in the atlas: `block/stone`; a resource pack's `assets/myserver/textures/block/coin.png` is `myserver:block/coin` | no | Replaces the segment with that texture (Minecraft 1.21.9+). |
 | `atlas` | atlas key: `gui` (sprites from `textures/gui/sprites/`, such as `hud/heart/full`), `items` (item textures since Minecraft 1.21.11) and others | no | The atlas of the segment's `sprite`; without it the blocks atlas is used. Only with `sprite`: `[&c♥](sprite:hud/heart/full, atlas:gui)`. |
 | `lang` | translation key: `item.minecraft.diamond` | yes | Text in each player's game language. The segment text is the fallback for clients without the key (shown on Minecraft 1.19.4+). The style at the start of the segment text applies to the whole translation; codes later inside it are dropped. An empty key from a placeholder leaves plain text. |
-| `if`, `unless` | condition (section 4) | yes | Shows or hides the segment, or picks a branch. |
+| `if`, `unless` | condition (section 4) | yes | Shows or hides the segment, or picks one of two branches. |
+| `else-if`, `else` | condition (section 4); `else` has no value | yes | Continues a chain of segments after `if`, `unless` or `else-if`. |
 | `transform` | steps (section 5) | no | Changes the segment's text. |
 
 ## 4. Conditions
@@ -176,7 +189,7 @@ The names are the ones `style:` accepts, in any case. `grey` and `dark_grey` are
 - `[{clan} ](if:{clan})` — shown while `{clan}` has text.
 - `[&8[&6{clan}&8] ](if)` — `if` without a value: shown while every placeholder inside the segment
   has text. A segment without placeholders is a load error. In a segment with branches, such an `if`
-  checks the placeholders of its own branch: `[&6{clan}|&7no clan](if)`.
+  checks the placeholders of the first branch: `[&6{clan}|&7no clan](if)`.
 - `[&7no clan](unless:{clan})` — shown while `{clan}` is empty.
 - `[&6VIP ](if:{group}==vip)` and `[&7(away) ](if:{status}!=online)` — compare two values, or a
   value with fixed text.
@@ -184,14 +197,15 @@ The names are the ones `style:` accepts, in any case. `grey` and `dark_grey` are
   value is any of them. After `!=` it holds when the value is none of them. A list after `<`, `>`,
   `<=` or `>=` is a load error; `\|` is a literal `|` in a value.
 - `[&aonline|&7offline](if:{status}==online)` — branches: the first is shown when the condition
-  holds, the second otherwise.
-- `[&4Owner|&cAdmin|&9Moderator|&7Player](if:{group}==owner, if:{group}==admin, if:{group}==mod)` —
-  the n-th condition decides the n-th branch; the last branch is the fallback. N conditions take N
-  branches, or N + 1 with the fallback; another count is a load error.
+  holds, the second otherwise. A segment with a condition and `|` has exactly two branches; three or
+  more are a load error.
+- `[&4Owner](if:{group}==owner)[&cAdmin](else-if:{group}==admin)[&9Moderator](else-if:{group}==mod)[&7Player](else)`
+  — a chain: the first segment whose condition holds is shown; `else` is shown when none holds;
+  without `else` nothing is shown then. Use a chain for three or more cases.
 - `[&6VIP ](if:{vip} || {group}==mvp)` — `||` means or.
 - `[&a[Claim]](if:{level}>=10 && {claimed}!=yes, run:/reward claim)` — `&&` means and.
-- `&7Ping: [&a{ping}|&e{ping}|&c{ping}](if:{ping}<100, if:{ping}<250)` — `<`, `>`, `<=`, `>=`
-  compare numbers.
+- `&7Ping: [&a{ping}](if:{ping}<100)[&e{ping}](else-if:{ping}<250)[&c{ping}](else)` — `<`, `>`,
+  `<=`, `>=` compare numbers.
 - `[&6VIP ](if:{vip}, unless:{vanished})` — `if` and `unless` together: both must hold.
 
 Rules:
@@ -209,10 +223,21 @@ Rules:
   plain text.
 - `=` alone is a load error: write `==`. A single `|` outside a list of values is a load error too:
   conditions are joined with `||`.
-- Without branches, a segment has at most one `if` and one `unless`; join conditions with `&&`.
-- `|` splits branches only in a segment that has a condition; write `\|` for a literal `|` there.
-  Elsewhere `|` is literal.
-- The segment's other actions apply to whichever branch is shown.
+- A segment has at most one `if` and one `unless`; join conditions with `&&` or `||`. In a segment
+  with `|` branches, `if` and `unless` together make the condition of the first branch: both must
+  hold.
+- `|` splits branches only in a segment that has `if` or `unless`; write `\|` for a literal `|`
+  there. A segment with `else-if` has no branches, so every `|` in it is written `\|`. Elsewhere `|`
+  is literal.
+- The segment's other actions apply to whichever of its two branches is shown:
+  `[A|B](if:{x}, run:/cmd)` runs `/cmd` in both cases. Each segment of a chain has its own actions;
+  repeat them per segment where needed.
+- Chain rules (all load errors otherwise): `else-if` and `else` come right after a segment with
+  `if`, `unless` or `else-if`, with no text, space or placeholder between them; codes between are
+  allowed: `[A](if:{x})&7[B](else)`. Nothing continues a chain after `else`. A segment has only one
+  of `if`, `else-if` and `else`. `else-if` may have `unless` too (both must hold); `else` takes no
+  value and no `unless`. `else-if` without a value checks the placeholders of its own segment. A
+  segment with `[A|B]` branches already has its otherwise, so `else-if` and `else` can't follow it.
 - A condition without placeholders is decided when the message is loaded.
 - Keep the spaces that belong to an optional part inside its brackets.
 
@@ -241,6 +266,8 @@ An unknown step, and `max:` with anything but a number above zero, is a load err
   `\$100000`
 - Any other backslash stays as written: `a\qb` shows `a\qb`.
 - `<` and `>` are plain text.
+- The same escapes work in every action value, quoted or not, together with `\,` `\(` `\)` `\"` `\'`
+  for the signs of an action list (section 3.1).
 
 ## 7. Converting from MiniMessage
 
@@ -265,9 +292,11 @@ The MiniMessage format itself: https://docs.papermc.io/adventure/minimessage/for
 5. Click, hover, insert, font, gradient, rainbow, lang, head and sprite tags become actions of a
    segment around the text they wrap. Tags that wrap the same text become one segment with several
    actions. Ranges that overlap without nesting are split into several segments.
-6. Convert hover text recursively into a `show:` value. Quote it when it contains `,` or an unpaired `)`
-   or starts with a quote (section 3.1); inside the quotes write a quote of the same kind as `\"` or
-   `\'`.
+6. Convert hover text recursively into a `show:` value, escaped as any text by step 2; nothing is
+   doubled. Write click and insert values with the escapes of section 3.1: a literal `\` becomes
+   `\\`, a `{` that is not a placeholder becomes `\{`, a line break becomes `\n`. Quote a value
+   when it contains `,` or an unpaired `)`, starts with a quote, or has spaces at its ends; inside
+   the quotes write a quote of the same kind as `\"` or `\'`.
 7. Write each result in YAML single quotes.
 
 ### 7.2 Tag map
@@ -432,7 +461,8 @@ player.sendMessage(join.render(player));
 
 A compiled `Text` can be kept and shared between threads. `Text.of` throws `TextFormatException` for
 a message with a mistake: an unknown or repeated action, an invalid fixed value such as `url:` with
-an invalid address, or branches that don't match their conditions.
+an invalid address, a condition with more than two `|` branches, or `else-if` and `else` out of
+place.
 
 ## 12. Version requirements
 
@@ -453,6 +483,11 @@ On an older Adventure, a message that uses these features fails to load with a
   a `#` or `$` before six hex characters, are written `\&`, `\#`, `\$` when they are meant as text.
 - Every segment is closed with `]`, and every `(` after `]` has its `)`.
 - Values with `,` or an unpaired `)` are quoted, and a quote inside them is written `\"` or `\'`.
+- In action values a literal `\` is written `\\`, a literal `{` that is not a placeholder `\{`, and a
+  literal `\n` (two characters) `\\n`.
+- A segment with `|` branches has exactly two; more cases are a chain of `if`, `else-if` and
+  `else` segments with nothing but codes between them, and no segment has two `if` or two
+  `unless`.
 - Every action name is one of section 3.2, each action is given once, and a segment has at most one
   click action.
 - Gradients have at least two colors joined by `-`, with no spaces around it.

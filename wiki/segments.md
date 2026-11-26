@@ -90,8 +90,8 @@ format, placeholders included, and `\n` starts a new line in it:
 
 > [!IMPORTANT]
 > A comma ends the action and a closing parenthesis without its pair ends the whole list, so put
-> text that contains either in quotes. Everything else works inside quotes as usual, `\n` included; only a quote needs
-> a backslash: `\"`.
+> text that contains either in quotes, or write a backslash before the sign: `\,`, `\)`. Everything
+> else works inside quotes as usual, `\n` included; only a quote needs a backslash: `\"`.
 >
 > ```text
 > [&e[?]](show:"&6How to play\n&7Mine ores, sell them, buy upgrades")
@@ -131,7 +131,8 @@ take the text of the segment as the player reads it, without color codes:
 ```
 
 Placeholders in the text are read as in any value, so `[&b{player}](suggest)` puts the player's
-name into the chat box. `if` without a value checks the placeholders of its segment, see
+name into the chat box, while an escaped brace stays a brace: `[a\{b}](copy)` copies `a{b}`. `if`
+and `else-if` without a value check the placeholders of their segment, see
 [Conditions](conditions.md#if-alone).
 
 ## A segment inside a segment
@@ -255,9 +256,13 @@ The font name is fixed text; placeholders don't work here.
 - Action names are lower case. An unknown action, such as `RUN:`, stops the message from loading
   with an error, and so do an empty value and an action given twice.
 - Put values that contain a comma or a closing parenthesis without its pair in quotes, `"…"` or
-  `'…'`: `show:"Sad :)"`. Parentheses in pairs, together with commas between them, belong to the
-  value: `show:Spawn (safe zone)`, `url:en.wikipedia.org/wiki/Java_(language)`. Inside quotes only a
-  quote needs a backslash: `\"`.
+  `'…'`, or write a backslash before the sign: `show:"Sad :)"`, `show:Sad :\)`. Parentheses in
+  pairs, together with commas between them, belong to the value: `show:Spawn (safe zone)`,
+  `url:en.wikipedia.org/wiki/Java_(language)`. Inside quotes only a quote needs a backslash: `\"`.
+- Values take the same escapes as text, with or without quotes: `\{` is a brace, `\\` a backslash
+  and `\n` a line break, and `\,`, `\(`, `\)`, `\"` and `\'` are signs that don't end the value or
+  the list. Any other backslash stays, so `run:/say C:\Users` needs nothing
+  ([Escaping](escapes.md#inside-actions)).
 - `[` opens a segment only when its `]` is followed by `(`; other brackets are text. An action list
   without its closing `)` is an error ([Escaping](escapes.md)).
 
@@ -281,11 +286,12 @@ The font name is fixed text; placeholders don't work here.
 | `force-style:…` | Color, styles and shadow of the whole segment, over codes inside it | ✅ | [Colors](colors.md#overriding-everything-force-style) |
 | `phase:…` | Shifts its gradients along the text | — | [Gradients](gradients.md#a-gradient-that-moves) |
 | `if:…`, `unless:…` | Shows it only when a condition holds | ✅ | [Conditions](conditions.md) |
+| `else-if:…`, `else` | Continue an `if`: a chain shows its first segment whose condition holds, or the one with `else` | ✅ | [Conditions](conditions.md#more-cases-else-if-and-else) |
 | `lang:key` | Translates it to each player's language | ✅ | [Translations](translations.md) |
 | `transform:…` | Changes its text: case, numbers, length | — | [Transforms](transforms.md) |
 
-`run`, `suggest`, `url`, `copy`, `insert`, `head`, `flat-head` and `if` also work [without a
-value](#actions-without-a-value).
+`run`, `suggest`, `url`, `copy`, `insert`, `head`, `flat-head`, `if` and `else-if` also work
+[without a value](#actions-without-a-value), and `else` takes none.
 
 ---
 

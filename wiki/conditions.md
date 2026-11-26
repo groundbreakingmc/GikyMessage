@@ -83,35 +83,50 @@ the condition holds, the second one otherwise:
 
 ![Alex online in green, Steve offline in gray](images/en/cond-else.svg)
 
-Several conditions choose among several branches, in order: the first condition decides about the
-first branch, the second about the second, and the last branch is the fallback when none of them
-holds:
+Such a segment has exactly two branches: `[A|B|C](if:…)` is an error. For more cases, use
+[`else-if` and `else`](#more-cases-else-if-and-else).
 
-```text
-[&4Owner|&cAdmin|&9Moderator|&7Player](if:{group}==owner, if:{group}==admin, if:{group}==mod) &f{player}
-```
-
-![Owner, Admin, Moderator and Player shown for four different groups](images/en/cond-ranks.svg)
-
-A segment with three conditions has three branches, or four with the fallback; any other number of
-branches is an error. Lists of values work here as well:
-`[&cStaff|&6VIP|&7Player](if:{group}==owner|admin, if:{group}==vip|mvp)`.
-
-`if` without a value checks the placeholders of its own branch:
+`if` without a value checks the placeholders of the first branch:
 
 ```text
 [&6{clan}|&7no clan](if)
 ```
 
-The other actions of the segment apply to whichever branch is shown, so `[A|B](if:{x}, run:/cmd)`
-runs `/cmd` in both cases.
+With both `if` and `unless`, the first branch is shown while both hold, as in a segment without
+branches. The other actions of the segment apply to whichever branch is shown, so
+`[A|B](if:{x}, run:/cmd)` runs `/cmd` in both cases.
+
+## More cases: `else-if` and `else`
+
+To choose among more than two texts, put the cases in segments one after another: the first with
+`if` or `unless`, the next ones with `else-if:…`, and the last one, if you need it, with `else`:
+
+```text
+[&4Owner](if:{group}==owner)[&cAdmin](else-if:{group}==admin)[&9Moderator](else-if:{group}==mod)[&7Player](else) &f{player}
+```
+
+![Owner, Admin, Moderator and Player shown for four different groups](images/en/cond-ranks.svg)
+
+The first segment whose condition holds is shown, and the rest are skipped. `else` is shown when
+none of them holds; without it, nothing is shown then. Lists of values work here as well:
+`[&cStaff](if:{group}==owner|admin)[&6VIP](else-if:{group}==vip|mvp)[&7Player](else)`.
+
+- `else-if` and `else` go right after a segment with `if`, `unless` or `else-if`, with no text,
+  spaces or placeholders between them; codes are fine: `[A](if:{x})&7[B](else)`. Nothing continues
+  a chain after `else`.
+- A segment has at most one of `if`, `else-if` and `else`. `else-if` can be combined with `unless`, and
+  then both must hold; `else` takes no value and no `unless`: write `else-if` instead.
+- `else-if` without a value checks the placeholders of its own segment, as `if` alone does.
+- A segment with `[A|B]` branches already has its "otherwise", so `else-if` and `else` can't follow
+  it, and a segment with `else-if` can't have branches.
+- Each segment of a chain has its own actions: `[A](if:{x}, run:/a)[B](else, run:/b)`.
 
 ## Numbers: `<`, `>`, `<=`, `>=`
 
 These compare numbers, so a message can react to a ping, a level or a balance:
 
 ```text
-&7Ping: [&a{ping} ms|&e{ping} ms|&c{ping} ms](if:{ping}<100, if:{ping}<250)
+&7Ping: [&a{ping} ms](if:{ping}<100)[&e{ping} ms](else-if:{ping}<250)[&c{ping} ms](else)
 ```
 
 ![The ping in green below 100 ms, in yellow below 250 ms and in red above
@@ -148,13 +163,13 @@ For example, a VIP badge that disappears while the player is vanished:
 [&6[VIP] ](if:{vip}, unless:{vanished})&f{player}
 ```
 
-Without branches, a segment has one `if` and one `unless`: `[…](if:{a}, if:{b})` is an error. Join
-them with `&&` instead.
+A segment has at most one `if` and one `unless`: `[…](if:{a}, if:{b})` is an error. Join them with
+`&&` instead.
 
 ## Writing rules
 
 - In a segment without a condition, `|` is ordinary text. In a segment with one, write `\|` for a
-  `|` that shouldn't split it.
+  `|` that shouldn't split it, and in a segment with `else-if` for every `|`.
 - A condition without placeholders is decided when the message loads: `[x](if:yes)` is always shown,
   and `[x](if:a==b)` never is.
 - A placeholder that the plugin doesn't know stays `{name}`, which is text, so `if:{unknown}` always

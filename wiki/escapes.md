@@ -23,6 +23,8 @@ Where a character would do its job, put a backslash in front to show it as text:
 | `\&`, `\#` and `\$` | `&`, `#` and `$` where they would start a [color or shadow code](colors.md) |
 | `\n` | A line break |
 
+The same escapes work in action values, see [below](#inside-actions).
+
 ## Line breaks
 
 `\n` starts a new line, which is handy for multi-line announcements and tooltips:
@@ -44,16 +46,38 @@ Where a character would do its job, put a backslash in front to show it as text:
 - Where they would start a code, they need the backslash: `R&D` loses its `&D`, which is the code of
   a color, and `$100000` is read as a shadow. Write `R\&D` and `\$100000`.
 
-## Quotes inside actions
+## Inside actions
 
-A comma separates actions, so a value that contains a comma goes in quotes, `"…"` or `'…'`:
+[Action](segments.md) values take the same escapes as text, with or without quotes: `\{` is a brace
+rather than a placeholder, `\\` a backslash and `\n` a line break. A backslash also turns the signs
+that the action list reads into part of the value: `\,`, `\(`, `\)`, `\"` and `\'` don't end the
+value or the list, aren't paired and don't open quotes.
+
+```text
+[&e[Hi]](run:/tellraw @a \{"text":"Hi"})
+[&7:(](show:Sad :\))
+```
+
+Any other backslash stays as written, so `run:/say C:\Users` needs nothing. Since `\n` is a line
+break in every value, write `\\n` for the two characters `\n`, as in the JSON of `/tellraw`:
+`run:/tellraw @a \{"text":"Line one\\nLine two"}`.
+
+The text of `show:` is a format string of its own, so its escapes work as in any text, and nothing
+needs to be doubled: `show:&7R\&D` shows `R&D`. An action without a value, as in
+`[play.example.com](copy)`, takes the text as the player reads it, so `[a\{b}](copy)` copies `a{b}`.
+
+### Quotes
+
+A comma separates actions, so a value that contains commas is easier to write in quotes, `"…"` or
+`'…'`, than with `\,` before each of them:
 
 ```text
 [&e[?]](show:"&6Rules\n&71. Be nice, no spam, no ads\n&72. No cheats")
 ```
 
-Inside quotes `\n`, `\[` and the other escapes work as without them, and spaces at the ends are
-kept. Only a quote needs a backslash there: `\"` or `\'`.
+Inside quotes commas and parentheses are part of the value, the other escapes work as without
+quotes, and spaces at the ends are kept. Only the quote itself needs a backslash there: `\"` or
+`\'`.
 
 ## YAML: use single quotes
 

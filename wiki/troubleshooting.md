@@ -111,8 +111,17 @@ developers](placeholders.md#formatted-values-such-as-prefixes)).
 becomes the tooltip "Click here". A closing parenthesis in the text ends the whole list in the same
 way.
 
-**Fix:** put the text in quotes, `show:"&7Click here, then read"`, or write it without a comma.
-[More](segments.md#tooltips-show).
+**Fix:** put the text in quotes, `show:"&7Click here, then read"`, write a backslash before the
+comma, `\,`, or write it without one. [More](segments.md#tooltips-show).
+
+### A command or a copied text has a line break, or lost a backslash
+
+**Cause:** action values take the same escapes as text: `\n` is a line break, `\\` is one
+backslash and `\{` is a brace.
+
+**Fix:** write `\\n` for the two characters `\n`, as in the JSON of `/tellraw`, and `\\\\` for two
+backslashes. A backslash before any other character stays: `run:/say C:\Users`.
+[More](escapes.md#inside-actions).
 
 ### Nothing happens on click
 
@@ -162,8 +171,11 @@ GikyMessage refuses to load a message with a mistake in it, and the error says w
 | `Invalid … value`, `Invalid page`, `Invalid phase` | A fixed style, page number or phase isn't valid, for example `style:#f00-#00f` |
 | `Unknown transform step`, `Invalid transform limit` | A step of `transform:` is misspelled, or `max:` isn't a number above zero |
 | `needs ==`, `joined with \|\|`, `Values joined with \|` | A single `=` or `\|` in a condition, or a list of values after `<`, `>`, `<=` or `>=` |
-| `conditions takes` | A segment with conditions has more or fewer branches than they choose from |
-| `The if action without a value` | `if` alone stands in a segment without placeholders |
+| `shows one of two branches` | A segment with a condition has more than one `\|`; join more cases with `else-if` and `else` |
+| `goes right after a segment`, `one link of a chain` | `else-if` or `else` doesn't follow a segment with `if`, `unless` or `else-if` right away, follows `else` or a segment with `[A\|B]` branches, or two of `if`, `else-if` and `else` share a segment |
+| `else action takes no` | `else` has a value or `unless`; write `else-if:…` instead |
+| `has no branches of its own` | A segment with `else-if` has a `\|`; write `\\|` for one that is text |
+| `The if action without a value` | `if` or `else-if` alone stands in a segment without placeholders |
 | `action list of a segment is not closed`, `closing quote` | A `)` or a quote is missing, or text follows a closing quote |
 | `Invalid click value` | A fixed link or page number isn't valid, for example `url:example com` or `page:0` |
 | `Invalid head` | A fixed value of `head:` or `flat-head:` names no head, such as `head:Steve Jobs` |

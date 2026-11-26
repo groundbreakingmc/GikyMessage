@@ -24,7 +24,7 @@ for plugin developers.
 | [Conditions](conditions.md) | Show a part only when a value is set or matches: clan tags, ranks, online status |
 | [Translations](translations.md) | Text in each player's own game language |
 | [Transforms](transforms.md) | `1234567` → `1.2M`, UPPER CASE, ꜱᴍᴀʟʟ ᴄᴀᴘꜱ, length limits |
-| [Escaping](escapes.md) | Writing `[`, `{` and `\` as plain text, line breaks, quotes in YAML |
+| [Escaping](escapes.md) | Writing `[`, `{` and `\` as plain text and in actions, line breaks, quotes in YAML |
 
 ## Practice
 

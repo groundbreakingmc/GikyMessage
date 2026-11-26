@@ -69,7 +69,7 @@
 чата](../images/ru/ph-actions.svg)
 
 Плейсхолдеры подставляются в действиях `run`, `suggest`, `url`, `copy`, `insert`, `show`, `style`,
-`force-style`, `head`, `flat-head`, `lang`, `if` и `unless`. Остальные —
+`force-style`, `head`, `flat-head`, `lang`, `if`, `else-if` и `unless`. Остальные —
 `font`, `sprite`, `atlas`, `phase`, `transform` и `page` — принимают только неизменный текст.
 
 ## Для разработчиков

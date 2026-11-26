@@ -15,7 +15,7 @@ Most plugins keep all messages in one file and share one set of placeholders bet
 ```yaml
 # messages.yml
 join: '&8[&a+&8] &7{player} joined from &f{world}'
-ping: '&7Your ping: [&a{ping} ms|&e{ping} ms|&c{ping} ms](if:{ping}<100, if:{ping}<250)'
+ping: '&7Your ping: [&a{ping} ms](if:{ping}<100)[&e{ping} ms](else-if:{ping}<250)[&c{ping} ms](else)'
 ```
 
 ```java
@@ -242,7 +242,11 @@ Text<Player> text = Text.of(welcome, Pattern.compile("<([a-z_]+)>"), PLACEHOLDER
 Placeholders are found in the component's text by a pattern with the key in group 1. Without one,
 text in braces such as `{player}` is a placeholder. Use `%([^%]+)%` for `%player%`. MiniMessage
 keeps a tag it doesn't know, such as `<player>`, as text, so `<([a-z_]+)>` finds it. All other text
-stays as it reads: `&c` in a component's text is shown as `&c`, not turned into a code.
+stays as it reads: `&c` in a component's text is shown as `&c`, not turned into a code. Values of
+clicks and insertions are escaped where needed too, so a backslash, a brace or a line break in a
+command comes back as it was, and the text on hover is written as any other text. A value is quoted
+only when it needs it: for a comma, an unpaired parenthesis, a quote at its start or spaces at its
+ends.
 
 The format string looks and acts the same as the component. Codes can only switch a decoration on,
 so one that the component switches off, like `<!bold>`, is simply left out. Where the component
@@ -261,10 +265,10 @@ string: `Text.format` throws `TextFormatException` for them.
 ## Errors
 
 **While compiling**, `Text.of` throws `TextFormatException` when a message has a mistake: an
-unknown or repeated action, an invalid fixed value such as a link, a color or a head, branches
-that don't match their conditions, or a feature the server's Adventure doesn't have
-([the full list](troubleshooting.md#the-plugin-reports-textformatexception)). The message names
-the problem. Catch it when loading, so that one broken line doesn't stop the whole plugin:
+unknown or repeated action, an invalid fixed value such as a link, a color or a head, a condition
+with more than two branches or an `else` out of place, or a feature the server's Adventure
+doesn't have ([the full list](troubleshooting.md#the-plugin-reports-textformatexception)). The
+message names the problem. Catch it when loading, so that one broken line doesn't stop the whole plugin:
 
 ```java
 Text<Player> load(ConfigurationSection config, String path) {

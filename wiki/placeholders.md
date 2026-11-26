@@ -69,7 +69,7 @@ who clicks:
 chat](images/en/ph-actions.svg)
 
 These actions fill in placeholders: `run`, `suggest`, `url`, `copy`, `insert`, `show`, `style`,
-`force-style`, `head`, `flat-head`, `lang`, `if` and `unless`. The
+`force-style`, `head`, `flat-head`, `lang`, `if`, `else-if` and `unless`. The
 rest — `font`, `sprite`, `atlas`, `phase`, `transform` and `page` — take fixed text only.
 
 ## For developers

@@ -52,13 +52,15 @@ Brackets without `(` right after them are plain text: `&8[&6VIP&8]`.
 | `style:red`, `style:"gold bold $#000000:80"` | Color, style and shadow where the segment's text sets none |
 | `force-style:red`, `force-style:"gold bold $#000000:00"` | The same, over everything inside the segment |
 | `style:#ff5555-#5555ff`, `style:$#000000-#333333`, `phase:0.5` | [Gradient](gradients.md) of colors or shadows, shifted along the text |
-| `if:{clan}`, `if`, `unless:{clan}`, `if:{group}==vip\|mvp`, `if:{level}>=10` | [Conditions](conditions.md) |
+| `if:{clan}`, `if`, `unless:{clan}`, `if:{group}==vip\|mvp`, `if:{level}>=10`, `else-if:…`, `else` | [Conditions](conditions.md) |
 | `lang:item.minecraft.diamond` | [Translation](translations.md) to the player's language |
 | `transform:compact`, `transform:"upper max:10"` | [Transforms](transforms.md) |
 
-- Separate actions with commas; quote values that contain a comma or an unpaired `)`:
-  `run:"/say a, b"`. Paired parentheses need no quotes: `url:en.wikipedia.org/wiki/Java_(language)`.
-- Inside quotes write `\"` for a quote; `\n` and the other escapes work as everywhere.
+- Separate actions with commas; quote values that contain a comma or an unpaired `)`, or escape the
+  sign: `run:"/say a, b"`, `show:Sad :\)`. Paired parentheses need no quotes:
+  `url:en.wikipedia.org/wiki/Java_(language)`.
+- Values take the same escapes as text, quoted or not ([below](#escaping)); inside quotes only a
+  quote needs a backslash: `\"`.
 - `run`, `suggest`, `url`, `copy`, `insert`, `head` and `flat-head` without a value take the
   segment's text.
 - One click action per segment, each action once. An unknown action, an empty value or a mistake
@@ -75,9 +77,10 @@ Brackets without `(` right after them are plain text: `&8[&6VIP&8]`.
 | `[Pro](if:{level}>=10)`, also `>` `<` `<=` | When the number is at least 10 |
 | `(if:{a} && {b})`, `(if:{a} \|\| {b})` | When both hold / either holds |
 | `[Yes\|No](if:{x})` | First branch if the condition holds, otherwise the second |
-| `[A\|B\|C](if:{x}==1, if:{x}==2)` | A, B, or C as the fallback |
+| `[A](if:{x}==1)[B](else-if:{x}==2)[C](else)` | The first segment whose condition holds; C when none does |
 
-Keep spaces inside a hidden segment: `[{clan} ](if:{clan}){player}`.
+Keep spaces inside a hidden segment: `[{clan} ](if:{clan}){player}`. `else-if` and `else` follow
+right after a segment with `if`, `unless` or `else-if`, with nothing but codes between them.
 
 ## [Transforms](transforms.md)
 
@@ -91,6 +94,10 @@ Keep spaces inside a hidden segment: `[{clan} ](if:{clan}){player}`.
 | `\n` | Line break |
 | `\\|` | `\|` inside a segment with a condition |
 | `\&` `\#` `\$` | `&` `#` `$` where they would start a code: `R\&D`, `\$100000` |
+| `\,` `\(` `\)` `\"` `\'` | The sign itself inside an action value, where it would end the value or the list |
+
+The same escapes work in every action value; write `\\n` there for the two characters `\n`. Other
+backslashes stay: `run:/say C:\Users`.
 
 ## YAML
 

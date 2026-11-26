@@ -49,9 +49,9 @@ Brackets without `(` right after them are plain text: `&8[&6VIP&8]`.
 | `flat-head:{player}` | The same head without the hat layer of the skin *(1.21.9+)* |
 | `sprite:myserver:icons/coin`, `sprite:hud/heart/full, atlas:gui` | Texture from the blocks atlas or the one named *(1.21.9+)* |
 | `font:uniform` | Another font |
-| `color:red`, `style:"gold bold $#000000"`, `shadow:#000000:80` | Color, style and shadow where the segment's text sets none |
-| `force-color:red`, `force-style:"gold bold"`, `force-shadow:none` | The same, over everything inside the segment |
-| `color:#ff5555-#5555ff`, `shadow:#000000-#333333`, `phase:0.5` | [Gradient](gradients.md) of colors or shadows, shifted along the text |
+| `style:red`, `style:"gold bold $#000000:80"` | Color, style and shadow where the segment's text sets none |
+| `force-style:red`, `force-style:"gold bold $#000000:00"` | The same, over everything inside the segment |
+| `style:#ff5555-#5555ff`, `style:$#000000-#333333`, `phase:0.5` | [Gradient](gradients.md) of colors or shadows, shifted along the text |
 | `if:{clan}`, `if`, `unless:{clan}`, `if:{group}==vip\|mvp`, `if:{level}>=10` | [Conditions](conditions.md) |
 | `lang:item.minecraft.diamond` | [Translation](translations.md) to the player's language |
 | `transform:compact`, `transform:"upper max:10"` | [Transforms](transforms.md) |

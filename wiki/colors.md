@@ -13,7 +13,7 @@ bold lasts until `&r`.
 
 **On this page:** [the 16 colors](#the-16-colors) · [hex colors](#any-color-hex-codes) ·
 [styles](#styles) · [turning a style off](#turning-a-style-off) · [text shadow](#text-shadow) ·
-[color as an action](#coloring-one-part-color-and-style)
+[color as an action](#coloring-one-part-style)
 
 ## The 16 colors
 
@@ -30,7 +30,7 @@ bold lasts until `&r`.
 | `&6` | `gold` | `&e` | `yellow` |
 | `&7` | `gray` | `&f` | `white` |
 
-You need the names for the [`color` action](#coloring-one-part-color-and-style). Codes also work in
+You need the names for the [`style` action](#coloring-one-part-style). Codes also work in
 upper case: `&A` is the same as `&a`.
 
 ## Any color: hex codes
@@ -122,77 +122,72 @@ show it as text: `\$100000`.
 > Minecraft 1.21.4 and newer; older clients draw the usual shadow. The server needs Adventure 4.18
 > or newer, otherwise the message fails to load with an error that says so.
 
-## Coloring one part: `color` and `style`
+## Coloring one part: `style`
 
-[Segments](segments.md) can set the color and style of their text with an action. The value can come
-from a placeholder, for example a team color:
+[Segments](segments.md) can set the color and style of their text with the `style` action. The value
+can come from a placeholder, for example a team color:
 
 ```text
-[{player}](color:{team_color}) &7joined the game
+[{player}](style:{team_color}) &7joined the game
 ```
 
 ![Steve in red and Alex in blue, depending on the team](images/en/colors-team.svg)
 
-`color:` takes one color in any form: `red`, `c`, `&c`, `#ff5555` or `&#ff5555`, or a
-[gradient](gradients.md): colors joined by `-`, such as `#ff5555-#5555ff`. `style:` takes several
-values separated by spaces: colors and gradients, the words `bold`, `italic`, `underlined`,
-`strikethrough`, `obfuscated` and `reset`, `&` codes, or a [shadow](#text-shadow) such as
-`$#000000:80`:
+`style:` takes one or more values separated by spaces: a color in any form, such as `red`, `c`, `&c`,
+`#ff5555` or `&#ff5555`, or a [gradient](gradients.md): colors joined by `-`, such as
+`#ff5555-#5555ff`; the words `bold`, `italic`, `underlined`, `strikethrough`, `obfuscated` and
+`reset`; `&` codes; and a [shadow](#text-shadow) written as in text, starting with `$`, such as
+`$#000000:80`, `$#000000:00` for no shadow, or a [shadow gradient](gradients.md#shadow-gradients)
+such as `$#000000-#333333`:
 
 ```text
+[Event starts now!](style:gold)
 [Event starts now!](style:"gold bold")
 [Event starts now!](style:&6&l)
 [Event starts now!](style:"gold $#000000:80")
 ```
 
-`shadow:` sets only the shadow, so its placeholder needs no `$`. It takes a shadow as text writes
-it, with or without `$` and `#`, such as `#ff5555` or `$#ff5555:80`, `none` for no shadow, or a
-[shadow gradient](gradients.md#shadow-gradients) such as `#000000-#333333`:
-
-```text
-[{player}](shadow:{team_shadow})
-[Event starts now!](shadow:#000000:80)
-```
-
-These actions only fill what the segment's own text leaves unset. They replace the look the segment
-gets from codes before it, but codes inside the segment and the colors of parts that placeholders
-insert, such as a colored prefix or a highlighted mention, stay as they are:
+`style:` only fills what the segment's own text leaves unset. It replaces the look the segment gets
+from codes before it, but codes inside the segment and the colors of parts that placeholders insert,
+such as a colored prefix or a highlighted mention, stay as they are:
 
 ```text
 &7[{message}](style:gold)   the message is gold, not gray
-&a[&bText](color:red)       Text stays aqua
+&a[&bText](style:red)       Text stays aqua
 ```
 
 A color code or `&r` inside the segment ends only the styles of codes, not the look of the action:
 in `&l[&6VIP &f{player}](style:bold)` the name is white and still bold.
 
-`reset` in `style:` resets the shadow as well. If a value from a placeholder isn't valid — for
-example, it's empty — the segment keeps the look it had before it. A fixed value that isn't valid
-stops the message from loading with an error. When a segment has several,
-`color` wins over the color in `style`, and `shadow` over its shadow.
+`reset` in `style:` resets the shadow as well. A fixed value that isn't valid stops the message from
+loading with an error. A value from a placeholder may set anything a fixed one can: colors,
+gradients, styles and shadows. If it's empty or isn't valid, the segment keeps the look it had
+before it. Checking the value is up to the plugin that reports it: a chat plugin that lets players
+pick their color checks the choice and tells the player what's wrong with it.
 
-### Overriding everything: `force-color`, `force-style`, `force-shadow`
+### Overriding everything: `force-style`
 
-To give the whole segment one look no matter what's inside, use the forced versions. They take the
-same values as `color:`, `style:` and `shadow:`, and override codes inside the segment and the parts
-that placeholders insert:
+To give the whole segment one look no matter what's inside, use `force-style`. It takes the same
+values as `style:` and overrides codes inside the segment and the parts that placeholders insert:
 
 ```text
-[&bText](force-color:red)                       Text is red
+[&bText](force-style:red)                       Text is red
 [{prefix} {player}](force-style:"gray italic")  all gray and italic, the colored prefix too
 ```
 
-A forced action wins over a plain one: `[Text](color:red, force-color:blue)` is blue. A forced
+`force-style:` wins over `style:`: `[Text](style:red, force-style:blue)` is blue. A forced
 [gradient](gradients.md#colors-inside-the-segment) colors every letter, too.
 `force-style:reset` also removes every shadow inside the segment.
 
-Shadow actions need Adventure 4.18 or newer, like [shadow codes](#text-shadow). Where the server has
-no shadow colors, a fixed shadow makes the message fail to load with an error, and a shadow from a
-placeholder is left out while the rest of the style still applies.
+Shadows in `style:` and `force-style:` need Adventure 4.18 or newer, like [shadow
+codes](#text-shadow). Where the server has no shadow colors, a fixed shadow makes the message fail
+to load with an error, and a shadow from a placeholder is left out while the rest of the style still
+applies.
 
 ## For developers
 
-A color placeholder is reported as text, in any of the forms above, a gradient included:
+A color placeholder is reported as text, in any of the forms above, a gradient included. It may
+hold anything `style:` takes, so a shadow in it starts with `$`, as in `"red $#000000:80"`:
 
 ```java
 case "team_color" -> (player, value) -> value.text(teamOf(player).colorCode()); // "&c", "red", "#ff5555"…

@@ -39,12 +39,12 @@ as text.
 
 ### A gradient doesn't appear
 
-**Cause:** the letters have colors of their own: `color:` keeps them. Or the colors come from a
+**Cause:** the letters have colors of their own: `style:` keeps them. Or the colors come from a
 placeholder whose value isn't a valid list: it has fewer than two colors, a short hex code such as
 `#f55`, or spaces around `-`. A list written in the message itself is checked when it loads.
 
-**Fix:** join full colors with `-`: `color:#ff5555-#5555ff` or `color:c-9`. To color every letter,
-use `force-color:`. [More](gradients.md#choosing-colors).
+**Fix:** join full colors with `-`: `style:#ff5555-#5555ff` or `style:c-9`. To color every letter,
+use `force-style:`. [More](gradients.md#choosing-colors).
 
 ### A custom shadow isn't visible
 
@@ -159,7 +159,7 @@ GikyMessage refuses to load a message with a mistake in it, and the error says w
 | `needs a value`, `has an empty value` | An action without a value that needs one, such as `show`, or an empty one: `show:`, `font:""` |
 | `is given twice`, `has one click action`, `shows one of` | An action is repeated, or two click actions (`run`, `url`, …) or two of `head`, `flat-head`, `sprite` and `lang` meet in one segment |
 | `names the atlas of a sprite` | `atlas:` stands in a segment without `sprite:` |
-| `Invalid … value`, `Invalid page`, `Invalid phase` | A fixed color, style, shadow, page number or phase isn't valid, for example `color:#f00-#00f` |
+| `Invalid … value`, `Invalid page`, `Invalid phase` | A fixed style, page number or phase isn't valid, for example `style:#f00-#00f` |
 | `Unknown transform step`, `Invalid transform limit` | A step of `transform:` is misspelled, or `max:` isn't a number above zero |
 | `needs ==`, `joined with \|\|`, `Values joined with \|` | A single `=` or `\|` in a condition, or a list of values after `<`, `>`, `<=` or `>=` |
 | `conditions takes` | A segment with conditions has more or fewer branches than they choose from |

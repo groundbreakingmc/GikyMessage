@@ -33,7 +33,7 @@ chat: '[&8[&6{clan}&8] ](if){prefix}[&f{player}](show:&f{player}\n&7Ранг: &f
 ```yaml
 join: '&8[&a+&8] [&7{player}](show:&7Впервые зашёл: &f{first_join})'
 quit: '&8[&c-&8] &7{player}'
-first-join: '[&lНОВИЧОК](color:#55ff55-#55ffff) &f{player} &7впервые на сервере! &8(игрок №{number})'
+first-join: '[&lНОВИЧОК](style:#55ff55-#55ffff) &f{player} &7впервые на сервере! &8(игрок №{number})'
 ```
 
 ![Сообщения о входе, выходе и первом входе](../images/ru/rc-join.svg)
@@ -97,7 +97,7 @@ help: '&6&lКоманды\n[&e/spawn](suggest, show:&7Телепорт на сп
 ## Объявление ивента
 
 ```yaml
-event: '[&l⚔ PvP-ИВЕНТ ⚔](color:#ff5555-#ffaa00) &7начнётся через &f{minutes} &7мин. [&e&n[Участвовать]](run:/event join, show:&7Записаться на ивент)'
+event: '[&l⚔ PvP-ИВЕНТ ⚔](style:#ff5555-#ffaa00) &7начнётся через &f{minutes} &7мин. [&e&n[Участвовать]](run:/event join, show:&7Записаться на ивент)'
 ```
 
 ![Баннер PvP-ИВЕНТ с градиентом и кнопкой Участвовать](../images/ru/rc-event.svg)

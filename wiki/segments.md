@@ -277,8 +277,8 @@ The font name is fixed text; placeholders don't work here.
 | `sprite:key` | Shows a texture | — | [↑](#sprites-and-atlases) |
 | `atlas:key` | The atlas of the sprite, `blocks` if not given | — | [↑](#sprites-and-atlases) |
 | `font:key` | Uses another font | — | [↑](#fonts) |
-| `color:…`, `style:…`, `shadow:…` | Colors the segment where its text sets no color or style; a value like `#ff5555-#5555ff` is a [gradient](gradients.md) | ✅ | [Colors](colors.md#coloring-one-part-color-and-style) |
-| `force-color:…`, `force-style:…`, `force-shadow:…` | Colors the whole segment, over codes inside it | ✅ | [Colors](colors.md#overriding-everything-force-color-force-style-force-shadow) |
+| `style:…` | Color, styles and shadow where the segment's text sets none; a value like `#ff5555-#5555ff` is a [gradient](gradients.md) | ✅ | [Colors](colors.md#coloring-one-part-style) |
+| `force-style:…` | Color, styles and shadow of the whole segment, over codes inside it | ✅ | [Colors](colors.md#overriding-everything-force-style) |
 | `phase:…` | Shifts its gradients along the text | — | [Gradients](gradients.md#a-gradient-that-moves) |
 | `if:…`, `unless:…` | Shows it only when a condition holds | ✅ | [Conditions](conditions.md) |
 | `lang:key` | Translates it to each player's language | ✅ | [Translations](translations.md) |

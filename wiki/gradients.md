@@ -3,22 +3,22 @@
 **English** · [Русский](ru/gradients.md) · [← Documentation](README.md)
 
 A gradient fills a [segment](segments.md) with colors that blend smoothly from one to the next,
-letter by letter. Write two or more colors joined by `-` in `color:`:
+letter by letter. Write two or more colors joined by `-` in `style:`:
 
 ```text
-[Skyblock Season 3](color:#55ffff-#5555ff)
+[Skyblock Season 3](style:#55ffff-#5555ff)
 ```
 
 ![Skyblock Season 3 fading from aqua to blue](images/en/grad-intro.svg)
 
 ## Choosing colors
 
-Each color is written as in [`color:`](colors.md#coloring-one-part-color-and-style): a hex code
+Each color can take any form [`style:`](colors.md#coloring-one-part-style) accepts: a hex code
 such as `#ff5555` or `&#ff5555`, a code such as `c` or `&c`, or a name such as `red`:
 
 ```text
-[&lRAINBOW SALE](color:#ff5555-#ffff55-#55ff55-#55ffff-#5555ff-#ff55ff)
-[Royal Mage](color:gold-yellow)
+[&lRAINBOW SALE](style:#ff5555-#ffff55-#55ff55-#55ffff-#5555ff-#ff55ff)
+[Royal Mage](style:gold-yellow)
 ```
 
 ![A bold rainbow and a gold-to-yellow title](images/en/grad-stops.svg)
@@ -26,46 +26,45 @@ such as `#ff5555` or `&#ff5555`, a code such as `c` or `&c`, or a name such as `
 Put no spaces around `-`. A list that isn't valid stops the message from loading with an error; one
 from a placeholder leaves the segment with the colors it had.
 
-A gradient sets only the colors: `[&lRAINBOW SALE](color:…)` is bold and multicolored.
+A gradient sets only the colors: `[&lRAINBOW SALE](style:…)` is bold and multicolored.
 
 ## Colors inside the segment
 
-`color:` colors only the letters that have no color of their own. Codes inside the segment and
+`style:` colors only the letters that have no color of their own. Codes inside the segment and
 colored parts that placeholders insert, such as a highlighted mention, keep their colors, and the
-gradient goes on after them. `force-color:` colors every letter:
+gradient goes on after them. `force-style:` colors every letter:
 
 ```text
-[Welcome to &eSkyCraft](color:#55ffff-#5555ff)         SkyCraft stays yellow
-[Welcome to &eSkyCraft](force-color:#55ffff-#5555ff)   the whole line is a gradient
+[Welcome to &eSkyCraft](style:#55ffff-#5555ff)         SkyCraft stays yellow
+[Welcome to &eSkyCraft](force-style:#55ffff-#5555ff)   the whole line is a gradient
 ```
 
-## Gradients in `style:`
+## Gradients with styles
 
-The color in `style:` can be a gradient as well:
+A gradient can share a value with styles such as bold:
 
 ```text
 [Event starts now!](style:"#ff5555-#ffaa00 bold")
 ```
 
-When a segment has both, `color:` wins over the color in `style:`.
-
 ## Shadow gradients
 
-`shadow:` takes a gradient of [shadows](colors.md#text-shadow) the same way. Each shadow is written
-as in `shadow:`, with or without `$` and `#`, and may have a transparency after a colon:
+`style:` takes a gradient of [shadows](colors.md#text-shadow) the same way. A shadow starts with `$`,
+as in text; the shadows after it are joined by `-`, with or without `#`, and each may have a
+transparency after a colon:
 
 ```text
-[&fSkyCraft](shadow:#ff5555-#5555ff)
-[&fSkyCraft](shadow:#000000:80-#333333:40)
+[&fSkyCraft](style:$#ff5555-#5555ff)
+[&fSkyCraft](style:$#000000:80-#333333:40)
 ```
 
-In `style:` a shadow starts with `$`, so a shadow gradient there does too:
+A gradient of colors and one of shadows fit in one value:
 
 ```text
 [SkyCraft](style:"#55ffff-#5555ff $#000000-#333333")
 ```
 
-Letters with a shadow of their own keep it; `force-shadow:` covers every letter. Shadow gradients
+Letters with a shadow of their own keep it; `force-style:` covers every letter. Shadow gradients
 need what shadows need: Minecraft 1.21.4 or newer for players and Adventure 4.18 or newer on the
 server.
 
@@ -74,7 +73,7 @@ server.
 The gradient is spread over the final text, so it fits a short name and a long one alike:
 
 ```text
-&7Top killer: [{player}](color:#ff5555-#ffaa00)
+&7Top killer: [{player}](style:#ff5555-#ffaa00)
 ```
 
 ![The gradient spans 'Steve' and also the longer 'xXDragonSlayerXx'](images/en/grad-placeholder.svg)
@@ -83,7 +82,7 @@ The colors can come from a placeholder too. With `{rank_colors}` = `#ff5555-#ffa
 a gradient, with `red` one color:
 
 ```text
-[{player}](color:{rank_colors})
+[{player}](style:{rank_colors})
 ```
 
 ## A gradient that moves
@@ -92,10 +91,10 @@ a gradient, with `red` one color:
 quarter of the way, and `phase:1` looks the same as `phase:0`:
 
 ```text
-[SkyCraft](color:#ff5555-#ffaa00-#ffff55, phase:0)
-[SkyCraft](color:#ff5555-#ffaa00-#ffff55, phase:0.25)
-[SkyCraft](color:#ff5555-#ffaa00-#ffff55, phase:0.5)
-[SkyCraft](color:#ff5555-#ffaa00-#ffff55, phase:0.75)
+[SkyCraft](style:#ff5555-#ffaa00-#ffff55, phase:0)
+[SkyCraft](style:#ff5555-#ffaa00-#ffff55, phase:0.25)
+[SkyCraft](style:#ff5555-#ffaa00-#ffff55, phase:0.5)
+[SkyCraft](style:#ff5555-#ffaa00-#ffff55, phase:0.75)
 ```
 
 ![The same word with four phases: the colors shift along it](images/en/grad-phases.svg)
@@ -124,7 +123,7 @@ the frames once, then switch between them on a timer.
 ```java
 // 20 frames: the colors make a full round in one second at 20 ticks per second.
 List<Text<Void>> frames = IntStream.range(0, 20)
-        .mapToObj(i -> Text.of("[&lSkyCraft](color:#ff5555-#ffaa00-#ffff55, phase:" + i / 20.0 + ")"))
+        .mapToObj(i -> Text.of("[&lSkyCraft](style:#ff5555-#ffaa00-#ffff55, phase:" + i / 20.0 + ")"))
         .toList();
 
 BossBar bar = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);

@@ -36,7 +36,7 @@ https://github.com/groundbreakingmc/GikyMessage/tree/main/wiki
 | `&0`…`&9`, `&a`…`&f` | Named color (table below). Codes are case-insensitive. |
 | `&#RRGGBB`, `#RRGGBB` | Hex color, always six digits. The `&` is optional. |
 | `&l` `&o` `&n` `&m` `&k` | Bold, italic, underlined, strikethrough, obfuscated. |
-| `&r` | Plain text: no color, decorations or shadow from codes. Inside a segment it also ends the codes from before the segment; the segment's actions, `color:`, `style:` and `shadow:` included, stay. |
+| `&r` | Plain text: no color, decorations or shadow from codes. Inside a segment it also ends the codes from before the segment; the segment's actions, `style:` included, stay. |
 | `$#RRGGBB`, `$RRGGBB` | Opaque text shadow in that color, always six digits. The `#` is optional. |
 | `$#RRGGBB:AA` | Shadow with alpha after a colon: `00` transparent … `ff` opaque. |
 | `$#000000:00` | No shadow. |
@@ -77,8 +77,7 @@ https://github.com/groundbreakingmc/GikyMessage/tree/main/wiki
 | `&e` | yellow | `#ffff55` |
 | `&f` | white | `#ffffff` |
 
-The names are the ones `color:` and `style:` accept, in any case. `grey` and `dark_grey` are not
-accepted.
+The names are the ones `style:` accepts, in any case. `grey` and `dark_grey` are not accepted.
 
 ## 2. Placeholders
 
@@ -111,13 +110,13 @@ accepted.
   without its `)` is a load error.
 - Segments nest. An inner segment's click and hover win for its own text:
   `[&7Click [&ehere](run:/spawn) &7now](show:&7Tip)`.
-- A segment's `color:`, `style:` and `shadow:` set only what its own text leaves unset. Codes inside
-  the segment, nested segments and formatted parts that placeholders insert keep their look:
-  `&a[&bText](color:red)` stays aqua. The look from codes before the segment is replaced:
+- A segment's `style:` sets only what its own text leaves unset. Codes inside the segment, nested
+  segments and formatted parts that placeholders insert keep their look:
+  `&a[&bText](style:red)` stays aqua. The look from codes before the segment is replaced:
   `&7[{message}](style:gold)` is gold. A color code or `&r` inside the segment ends only codes:
   in `&l[&6VIP &f{player}](style:bold)` the name is white and bold.
-- `force-color:`, `force-style:` and `force-shadow:` override everything inside the segment, nested
-  segments and placeholder parts included: `[&bText](force-color:red)` is red.
+- `force-style:` overrides everything inside the segment, nested segments and placeholder parts
+  included: `[&bText](force-style:red)` is red.
 
 ### 3.1 Action list syntax
 
@@ -140,13 +139,14 @@ accepted.
   keeps its leading and trailing spaces. Text after the closing quote is a load error.
 - Each action is given once; a repeated action is a load error, except `if` and `unless` in a
   segment with branches (section 4).
-- `color` wins over the color in `style`, and `shadow` over the shadow in `style`. A `force-` action
-  wins over a plain one: `[Text](color:red, force-color:blue)` is blue.
+- `force-style` wins over `style`: `[Text](style:red, force-style:blue)` is blue.
 - One click action per segment: two of `run`, `suggest`, `url`, `copy`, `page` are a load error.
 - One content action per segment: two of `head`, `flat-head`, `sprite`, `lang` are a load error.
   `atlas` without `sprite` is a load error.
-- A fixed value that isn't valid (a color, style, shadow, page, phase, transform step, key, head
-  or link) is a load error. A value from a placeholder never fails: an invalid one is left out.
+- A fixed value that isn't valid (a style, page, phase, transform step, key, head or link) is a load
+  error. A value from a placeholder never fails: an invalid one is left out, so an invalid `style`
+  value from a placeholder leaves the look as it was. Checking such a value, and telling the player
+  what is wrong with it, is up to the plugin that reports it.
 
 ### 3.2 Actions
 
@@ -159,10 +159,8 @@ accepted.
 | `page` | page number, 1 or more | no | Click: turns the book to that page. |
 | `show` | GikyMessage text | yes | Hover tooltip. Codes, placeholders, segments and `\n` work inside. |
 | `insert` | text | yes | Shift-click: inserts the text into the chat input. |
-| `color` | `red`, `c`, `&c`, `#ff5555`, `&#ff5555`, `&x&f&f&5&5&5&5`, or a gradient: two or more of them joined by `-` without spaces, e.g. `#ff5555-#5555ff` or `red-blue` | yes | Color of the segment where its text sets none (section 3). A gradient spreads its colors over the characters and keeps decorations; characters with a color of their own keep it, and the gradient goes on after them. |
-| `style` | words separated by spaces: `bold` `italic` `underlined` (or `underline`) `strikethrough` `obfuscated` `reset`, color names, `&` codes, shadows such as `$#000000:80`, gradients of colors (`c-e`) or of shadows (`$#000000-#333333`); e.g. `style:"gold bold $#000000:80"` | yes | Color, decorations and shadow of the segment where its text sets none (section 3). `reset` means white, no shadow and every decoration explicitly off; later words apply on top: `style:"reset gray"`. |
-| `shadow` | `#000000`, `$#000000`, `000000`, each with an optional alpha such as `#000000:80`; `none`; or a gradient: `#000000-#333333` | yes | Shadow of the segment where its text sets none (Minecraft 1.21.4+). A value from a placeholder needs no `$`. |
-| `force-color`, `force-style`, `force-shadow` | as `color`, `style`, `shadow` | yes | The same look over everything inside the segment (section 3). A forced gradient colors every character. `force-style:reset` also removes every shadow inside. |
+| `style` | parts separated by spaces: colors (`red`, `dark_red`, `c`, `&c`, `#ff5555`, `&#ff5555`, `&x&f&f&5&5&5&5`), gradients of two or more colors joined by `-` without spaces (`#ff5555-#5555ff`, `red-blue`), decorations (`bold` `italic` `underlined` or `underline` `strikethrough` `obfuscated`, or `&l` and the other codes), shadows written as in text, starting with `$` (`$#000000`, `$#000000:80`, `$#000000:00` for none, gradients such as `$#000000-#333333`), and `reset`; e.g. `style:"gold bold $#000000:80"` | yes | Color, decorations and shadow of the segment where its text sets none (section 3). A gradient spreads its colors over the characters and keeps decorations; characters with a color of their own keep it, and the gradient goes on after them. Shadows need Minecraft 1.21.4+. `reset` means white, no shadow and every decoration explicitly off; later parts apply on top: `style:"reset gray"`. A value from a placeholder may set anything a fixed one can. |
+| `force-style` | as `style` | yes | The same look over everything inside the segment (section 3). A forced gradient colors every character. `force-style:reset` also removes every shadow inside. |
 | `phase` | number, a full loop is `1` | no | Shifts the segment's gradients, of colors and of shadows, along the text; `0` and `1` look the same, negative values move the other way. |
 | `font` | resource key; the namespace defaults to `minecraft` | no | Font: `font:uniform`. |
 | `head` | read by its form: a UUID, with or without dashes; a skin texture of a resource pack as a key with a namespace or a path, relative to `textures/` and without `.png` (`myserver:skins/knight`, `entity/player/wide/steve`); a player name of up to 16 characters; or the base64 `textures` value of a profile, as skin sites give it | yes | Replaces the segment with that head (Minecraft 1.21.9+). A head by name or UUID shows the skin Mojang has for it. A value from a placeholder that names no head shows the segment's text instead; a fixed one is a load error. A placeholder may also report a head as a component (on Paper `Component.object(ObjectContents.playerHead(player))`, which carries the skin the server has, including one set by SkinsRestorer); `head` keeps its skin. |
@@ -299,14 +297,14 @@ The MiniMessage format itself: https://docs.papermc.io/adventure/minimessage/for
 | `<insert:text>` | `insert:text` |
 | `<font:uniform>`, `<font:minecraft:uniform>` | `font:uniform` |
 | `<newline>`, `<br>` | `\n` |
-| `<gradient:#5e4fa2:#f79459>` | `color:#5e4fa2-#f79459` |
-| `<gradient:red:blue>` | `color:red-blue`, names by the name table |
+| `<gradient:#5e4fa2:#f79459>` | `style:#5e4fa2-#f79459` |
+| `<gradient:red:blue>` | `style:red-blue`, names by the name table |
 | `<gradient:red>` with one color | `&c` |
 | `<gradient:…:0.5>`, `<rainbow:2>` with a phase | Drop the phase: the scales differ. For animation frames use `phase:` values from 0 to just below 1. |
-| `<rainbow>` | `color:#ff0000-#ffff00-#00ff00-#00ffff-#0000ff-#ff00ff` (approximation) |
+| `<rainbow>` | `style:#ff0000-#ffff00-#00ff00-#00ffff-#0000ff-#ff00ff` (approximation) |
 | `<rainbow:!>` | the same stops in reverse order |
 | `<transition:…:phase>` | one fixed color `&#RRGGBB`: the color at that phase |
-| `<pride>`, `<pride:flag>` | `color:` with the flag's colors joined by `-` (approximation) |
+| `<pride>`, `<pride:flag>` | `style:` with the flag's colors joined by `-` (approximation) |
 | `<lang:key>`, `<tr:key>`, `<translate:key>` | `[](lang:key)` |
 | `<lang_or:key:Fallback>` | `[Fallback](lang:key)` |
 | `<head:Steve>`, `<head:UUID>` | `[](head:Steve)`, `[](head:UUID)`; with a placeholder `[{player}](head)` |
@@ -333,7 +331,7 @@ a placeholder value instead.
 | `<b>Bold</b> normal <i>italic</i>` | `[&lBold]() normal &oitalic` |
 | `<bold><gold>Shop</gold><gray> is open</gray></bold>` | `&6&lShop&7&l is open` |
 | `<gray>[<gold>VIP</gold>] <white><player>` | `&7[&6VIP&7] &f{player}` |
-| `<gradient:#55ffff:#5555ff><bold>SkyCraft</bold></gradient> <gray>» <white>Welcome!` | `[&lSkyCraft](color:#55ffff-#5555ff) &7» &fWelcome!` |
+| `<gradient:#55ffff:#5555ff><bold>SkyCraft</bold></gradient> <gray>» <white>Welcome!` | `[&lSkyCraft](style:#55ffff-#5555ff) &7» &fWelcome!` |
 | `<click:run_command:/spawn><hover:show_text:'<green>Click to teleport'><gold>[Spawn]</gold></hover></click>` | `[&6[Spawn]](run:/spawn, show:&aClick to teleport)` |
 | `<gray>Join our <click:open_url:'https://discord.gg/example'><blue><u>Discord</u></blue></click>!` | `&7Join our [&9&nDiscord](url:https://discord.gg/example)!` |
 | `<hover:show_text:'<gold><player><newline><gray>Rank: <rank>'><player></hover>` | `[{player}](show:&6{player}\n&7Rank: {rank})` |
@@ -342,7 +340,7 @@ a placeholder value instead.
 | `<shadow:black>Shadowed</shadow> text` | `[$#000000:40Shadowed]() text` |
 | `<shadow:black><white>Title` | `&f$#000000:40Title` |
 | `<gray>You found <lang_or:item.minecraft.diamond:Diamond>!` | `&7You found [Diamond](lang:item.minecraft.diamond)!` |
-| `<rainbow>Rainbow text</rainbow>` | `[Rainbow text](color:#ff0000-#ffff00-#00ff00-#00ffff-#0000ff-#ff00ff)` |
+| `<rainbow>Rainbow text</rainbow>` | `[Rainbow text](style:#ff0000-#ffff00-#00ff00-#00ffff-#0000ff-#ff00ff)` |
 | `<gray>R&D team` | `&7R\&D team` |
 
 A YAML file before and after:
@@ -399,7 +397,7 @@ decoration off where the codes inside leave it unset, and the colors inside stay
 [&c[Staff] ](if:{group}==owner|admin)&f{player}
 &f{friend} [&aonline|&7offline](if:{status}==online)
 &7Balance: &e[{balance}](transform:compact) &7coins
-[&lSkyCraft](color:#55ffff-#5555ff)
+[&lSkyCraft](style:#55ffff-#5555ff)
 &6&lSkyCraft&r\n&7Welcome back, &f{player}&7!
 &7You found a [&bDiamond](lang:item.minecraft.diamond)&7!
 [{player}](head) &f{player} &7joined the game
@@ -441,7 +439,7 @@ an invalid address, or branches that don't match their conditions.
 | Feature | Adventure on the server | Minecraft on the player's side |
 |---|---|---|
 | `lang:` | 4.13+ | 1.19.4+ to show the fallback text |
-| `$#` shadows, `shadow:`, `force-shadow:`, shadow gradients | 4.18+ | 1.21.4+ |
+| `$#` shadows, shadows in `style:` and `force-style:`, shadow gradients | 4.18+ | 1.21.4+ |
 | `head:`, `flat-head:`, `sprite:` | 4.25+ | 1.21.9+ |
 
 On an older Adventure, a message that uses these features fails to load with a
@@ -458,7 +456,7 @@ On an older Adventure, a message that uses these features fails to load with a
 - Every action name is one of section 3.2, each action is given once, and a segment has at most one
   click action.
 - Gradients have at least two colors joined by `-`, with no spaces around it.
-- `color:` and `style:` use `gray` and `dark_gray`, never `grey`.
+- `style:` uses `gray` and `dark_gray`, never `grey`.
 - Hex colors and shadows have exactly six digits, and a shadow's alpha follows a colon:
   `$#000000:80`.
 - Each color code comes before the decorations and the shadow it goes with: `&6&l`,

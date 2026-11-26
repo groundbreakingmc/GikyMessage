@@ -64,7 +64,7 @@ shortened: `1234567 coins and 2000 gems` → `1.2M coins and 2K gems`.
 - An unknown step name stops the message from loading with an error, and so do `max:0` and `max:`
   with something other than a number.
 - Transforms run before a [gradient](gradients.md) and a [translation](translations.md), so
-  `[{name}](transform:upper, color:#ff5555-#5555ff)` colors the upper-case text.
+  `[{name}](transform:upper, style:#ff5555-#5555ff)` colors the upper-case text.
 
 ---
 

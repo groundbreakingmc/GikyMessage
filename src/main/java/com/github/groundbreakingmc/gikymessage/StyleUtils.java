@@ -141,6 +141,27 @@ final class StyleUtils {
         return result;
     }
 
+    // Whether a style shows the color of spaces: underline and strikethrough are drawn across
+    // them in their color, obfuscated text may draw a glyph in place of a character, and a font
+    // of its own may give a space a glyph.
+    static boolean drawsOnSpaces(Style style) {
+        return style.decoration(TextDecoration.UNDERLINED) == TextDecoration.State.TRUE
+                || style.decoration(TextDecoration.STRIKETHROUGH) == TextDecoration.State.TRUE
+                || style.decoration(TextDecoration.OBFUSCATED) == TextDecoration.State.TRUE
+                || style.font() != null;
+    }
+
+    // Whether decorations from codes show the color of spaces, as for a style.
+    static boolean drawsOnSpaces(short decorations) {
+        return isTrue(decorations, TextDecoration.UNDERLINED)
+                || isTrue(decorations, TextDecoration.STRIKETHROUGH)
+                || isTrue(decorations, TextDecoration.OBFUSCATED);
+    }
+
+    private static boolean isTrue(short decorations, TextDecoration decoration) {
+        return (decorations >>> decoration.ordinal() * BITS & MASK) == BIT_TRUE;
+    }
+
     static short decorationDelta(short current, short inherited) {
         short result = 0;
         for (final TextDecoration decoration : DECORATIONS) {

@@ -103,6 +103,27 @@ class TextGradientTest extends TextTestBase {
         assertEquals(0, single.children().size());
     }
 
+    @Test
+    void aSpaceJoinsTheRunItIsIn() {
+        assertEquals(List.of("a ", "b  ", "c"), texts(Text.of("[a b  c](style:#ff0000-#0000ff)").render()));
+        assertEquals(List.of(" a", "b "), texts(Text.of("[ ab ](style:#ff0000-#0000ff)").render()));
+        assertEquals(List.of("a ", "b", " ", "c"), texts(Text.of("[a &nb c](style:#ff0000-#0000ff)").render()));
+        final Component underlined = Component.text("a b").decorate(TextDecoration.UNDERLINED);
+        assertEquals(List.of("a", " ", "b"), texts(render("[{v}](style:#ff0000-#0000ff)", underlined)));
+    }
+
+    @Test
+    void aSpaceUnderALineKeepsItsColor() {
+        for (final String template : new String[]{"[a b](style:#ff0000-#0000ff &n)",
+                "&n[a b](style:#ff0000-#0000ff)", "[a b](style:#ff0000-#0000ff, force-style:&n)"}) {
+            assertEquals(List.of("a", " ", "b"), texts(Text.of(template).render()), template);
+        }
+        for (final String actions : new String[]{"style:&m", "force-style:&n", "font:uniform", "style:{format}"}) {
+            final Component rendered = render("[x [a b](style:#ff0000-#0000ff)](" + actions + ")", "&n");
+            assertEquals(List.of("x ", "a", " ", "b"), texts(rendered), actions);
+        }
+    }
+
     private static List<Integer> values(Component component) {
         return colors(component).stream().map(TextColor::value).toList();
     }

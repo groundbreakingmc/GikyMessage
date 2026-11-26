@@ -108,18 +108,19 @@ final class Compiler {
     }
 
     private static Token compileToken(String raw, PlaceholderTable placeholders) {
-        return compileToken(raw, placeholders, (short) 0, null, null, (short) 0, null, null);
+        return compileToken(raw, placeholders, (short) 0, null, null, (short) 0, null, null, true);
     }
 
     // Codes put their look on the pieces of text they style. A reset only stops giving it and
     // writes nothing, so the look of the components around a piece, such as the look of a
     // segment's actions, reaches the text after it. A reset cancels only the inherited look:
     // what the components around already give from codes. A branch of a segment starts with
-    // the codes and the inherited look of the segment's text.
+    // the codes and the inherited look of the segment's text. blankSpaces tells that nothing
+    // around the text draws on spaces, so gradients in it may give spaces any color.
     private static Token compileToken(String raw, PlaceholderTable placeholders,
                                       short decorations, TextColor color, ShadowColor shadow,
                                       short inheritedDecorations, TextColor inheritedColor,
-                                      ShadowColor inheritedShadow) {
+                                      ShadowColor inheritedShadow, boolean blankSpaces) {
         if (raw.isEmpty()) return new Token.Plain("", Style.empty());
 
         final char[] src = raw.toCharArray();
@@ -423,8 +424,12 @@ final class Compiler {
                 // The actions follow the text, but what they take from the codes decides how
                 // the text is compiled.
                 final int close = segmentEnd(segments, src, pos);
-                final TakenLook taken = takenLook(src, close + 2, findClosingParen(src, close + 1));
-                frame.reset(curDeco, curColor, curShadow, inhDeco, inhColor, inhShadow, pos + 1, taken);
+                final List<ActionValue> looks = actionValues(src, close + 2, findClosingParen(src, close + 1),
+                        1 << ACTION_STYLE | 1 << ACTION_FORCE_STYLE | 1 << ACTION_FONT);
+                final TakenLook taken = takenLook(looks);
+                final boolean blankAround = depth == 0 ? blankSpaces : stack[depth - 1].blankSpaces;
+                frame.reset(curDeco, curColor, curShadow, inhDeco, inhColor, inhShadow, pos + 1, taken,
+                        blankAround && !drawsOnSpaces(looks));
                 final SegmentStart start = SegmentStart.of(curDeco, curColor, curShadow,
                         inhDeco, inhColor, inhShadow, taken);
                 curDeco = start.decorations;
@@ -491,7 +496,8 @@ final class Compiler {
                         frame.children, frame.childCount,
                         src, actStart, actEnd, placeholders,
                         inhDeco, inhColor, inhShadow, frame.taken,
-                        frame.contentStart, contentEnd, frame.pipe);
+                        frame.contentStart, contentEnd, frame.pipe,
+                        depth == 0 ? blankSpaces : stack[depth - 1].blankSpaces);
 
                 if (depth == 0) {
                     rootTokens = pushToken(rootTokens, rootTokenCnt++, bracketToken);
@@ -603,7 +609,8 @@ final class Compiler {
             TakenLook taken,
             int contentStart,
             int contentEnd,
-            boolean pipe
+            boolean pipe,
+            boolean blankSpaces
     ) {
         final StringBuilder scratch = SCRATCH_BUFFER.get();
         try {
@@ -611,7 +618,7 @@ final class Compiler {
                     innerText, decorations, color, shadow, children, childCount,
                     source, actionStart, actionEnd, placeholders,
                     inheritedDecorations, inheritedColor, inheritedShadow, taken,
-                    contentStart, contentEnd, pipe, false, scratch
+                    contentStart, contentEnd, pipe, false, blankSpaces, scratch
             );
         } finally {
             releaseScratch(scratch);
@@ -641,6 +648,8 @@ final class Compiler {
             boolean pipe,
             // Whether this builds one branch of a choice, which decides about it instead.
             boolean branch,
+            // Whether nothing around the segment draws on spaces.
+            boolean blankSpaces,
             StringBuilder scratch
     ) {
         byte selectedClickType = -1;
@@ -1023,14 +1032,20 @@ final class Compiler {
         }
 
         // style fills only what the segment's text leaves unset, force-style overrides
-        // everything. phase shifts every gradient of the segment.
+        // everything. phase shifts every gradient of the segment. A gradient sees the looks
+        // applied before it; the codes, force-style after style and the segments around it
+        // decide whether spaces stay blank.
         final float phase = parsePhase(phaseValue);
-        contentToken = withLook(contentToken, styleValue, styleDynamic, false, phase, placeholders);
+        final boolean blankAround = blankSpaces
+                && !StyleUtils.drawsOnSpaces(decorations) && !StyleUtils.drawsOnSpaces(inheritedDecorations);
+        contentToken = withLook(contentToken, styleValue, styleDynamic, false, phase, placeholders,
+                blankAround && !drawsOnSpaces(forceStyleValue, forceStyleDynamic));
         if (!filledCodes.isEmpty()) {
             contentToken = Token.LookContent.create(contentToken, new Look(null, filledCodes, null, null), false,
-                    isDynamic(contentToken));
+                    isDynamic(contentToken), false);
         }
-        contentToken = withLook(contentToken, forceStyleValue, forceStyleDynamic, true, phase, placeholders);
+        contentToken = withLook(contentToken, forceStyleValue, forceStyleDynamic, true, phase, placeholders,
+                blankAround);
 
         final Token segment;
         if (!clickDynamic && !showDynamic && !insertionDynamic) {
@@ -1055,9 +1070,12 @@ final class Compiler {
         // Conditions decide about the finished segment, so they apply last.
         final Token.Condition unless = condition(unlessValue, unlessDynamic, true, placeholders);
         if (pipe && conditional) {
+            // The text of the branches is under the segment's looks and font.
+            final boolean blankContent = blankSpaces && fontValue == null
+                    && !drawsOnSpaces(styleValue, styleDynamic) && !drawsOnSpaces(forceStyleValue, forceStyleDynamic);
             return choice(decorations, color, shadow, source, actionStart, actionEnd,
                     placeholders, inheritedDecorations, inheritedColor, inheritedShadow, taken,
-                    contentStart, contentEnd, ifPlaceholders,
+                    contentStart, contentEnd, ifPlaceholders, blankSpaces, blankContent,
                     Token.Condition.both(condition(ifValue, ifDynamic, false, placeholders), unless), scratch);
         }
         final Token.Condition condition = Token.Condition.both(ifPlaceholders
@@ -1078,13 +1096,16 @@ final class Compiler {
      *
      * @param firstPlaceholders whether the condition also needs every placeholder of the first
      *                          branch to have text, for if without a value
+     * @param blankSpaces       whether nothing around the segment draws on spaces
+     * @param blankContent      whether nothing around the text of the branches draws on spaces
      * @param condition         the rest of the condition, or null
      */
     private static Token choice(short decorations, TextColor color, ShadowColor shadow, char[] source,
                                 int actionStart, int actionEnd, PlaceholderTable placeholders,
                                 short inheritedDecorations, TextColor inheritedColor, ShadowColor inheritedShadow,
                                 TakenLook taken, int contentStart, int contentEnd, boolean firstPlaceholders,
-                                Token.Condition condition, StringBuilder scratch) {
+                                boolean blankSpaces, boolean blankContent, Token.Condition condition,
+                                StringBuilder scratch) {
         final SegmentStart start = SegmentStart.of(decorations, color, shadow,
                 inheritedDecorations, inheritedColor, inheritedShadow, taken);
         // The start and the end of each branch in the source, one after another.
@@ -1101,10 +1122,11 @@ final class Compiler {
             built[index] = buildBracketToken0(
                     compileToken(new String(source, branchStart, branchEnd - branchStart), placeholders,
                             start.decorations, start.color, start.shadow,
-                            start.inheritedDecorations, start.inheritedColor, start.inheritedShadow),
+                            start.inheritedDecorations, start.inheritedColor, start.inheritedShadow,
+                            blankContent),
                     decorations, color, shadow, NO_CHILDREN, 0, source, actionStart, actionEnd,
                     placeholders, inheritedDecorations, inheritedColor, inheritedShadow, taken,
-                    branchStart, branchEnd, false, true, scratch);
+                    branchStart, branchEnd, false, true, blankSpaces, scratch);
         }
         final Token.Condition first = firstPlaceholders
                 ? Token.Condition.both(placeholdersPresent("if", plainText(source, bounds[0], bounds[1]),
@@ -1778,12 +1800,22 @@ final class Compiler {
     }
 
     /**
-     * Reads what the style action of an action list takes from the codes before its segment.
-     * Only this action is read; mistakes in the list are reported when the segment is built.
+     * An action of a list and its value as written, with its escapes.
+     *
+     * @param action the action code
+     * @param raw    the value
      */
-    private static TakenLook takenLook(char[] src, int start, int end) {
-        int fixed = 0;
-        int dynamic = 0;
+    private record ActionValue(byte action, String raw) {
+    }
+
+    /**
+     * Reads the values of some actions of an action list before its segment is built, as the
+     * segment reads them. Mistakes in the list are reported when the segment is built.
+     *
+     * @param actions a bit per action code to read
+     */
+    private static List<ActionValue> actionValues(char[] src, int start, int end, int actions) {
+        final List<ActionValue> values = new ArrayList<>(2);
         int position = start;
         while (position < end) {
             while (position < end && (src[position] == ' ' || src[position] == ',')) position++;
@@ -1794,20 +1826,20 @@ final class Compiler {
             if (position >= end || src[position] == ',') continue;
 
             final byte action = actionType(src, nameStart, nameEnd - nameStart);
-            final boolean look = action == ACTION_STYLE;
+            final boolean read = (actions & 1 << action) != 0;
             position++;
             while (position < end && src[position] == ' ') position++;
 
             // The value is read as the segment reads it: quoted, or up to the next comma.
-            final StringBuilder value = look ? new StringBuilder() : null;
+            final StringBuilder value = read ? new StringBuilder() : null;
             if (position < end && (src[position] == '"' || src[position] == '\'')) {
                 final char quote = src[position++];
                 while (position < end && src[position] != quote) {
                     if (src[position] == '\\' && position + 1 < end) {
-                        if (look) value.append(src[position]);
+                        if (read) value.append(src[position]);
                         position++;
                     }
-                    if (look) value.append(src[position]);
+                    if (read) value.append(src[position]);
                     position++;
                 }
                 while (position < end && src[position] != ',') position++;
@@ -1823,11 +1855,20 @@ final class Compiler {
                 position = Math.min(position, end);
                 int valueEnd = position;
                 while (valueEnd > valueStart && src[valueEnd - 1] == ' ') valueEnd--;
-                if (look) value.append(src, valueStart, valueEnd - valueStart);
+                if (read) value.append(src, valueStart, valueEnd - valueStart);
             }
-            if (!look) continue;
+            if (read) values.add(new ActionValue(action, value.toString()));
+        }
+        return values;
+    }
 
-            final String raw = value.toString();
+    // What the style action among these values takes from the codes before its segment.
+    private static TakenLook takenLook(List<ActionValue> values) {
+        int fixed = 0;
+        int dynamic = 0;
+        for (final ActionValue value : values) {
+            if (value.action != ACTION_STYLE) continue;
+            final String raw = value.raw;
             if (hasPlaceholder(raw)) {
                 // A value from placeholders may take anything a style can set.
                 dynamic = LOOK_ALL;
@@ -1837,6 +1878,24 @@ final class Compiler {
             }
         }
         return fixed == 0 && dynamic == 0 ? TakenLook.NONE : new TakenLook(fixed, dynamic);
+    }
+
+    // Whether the style, force-style or font among these values may draw on spaces.
+    private static boolean drawsOnSpaces(List<ActionValue> values) {
+        for (final ActionValue value : values) {
+            if (value.action == ACTION_FONT) return true;
+            final String raw = value.raw;
+            if (drawsOnSpaces(unescape(raw, 0, raw.length()), hasPlaceholder(raw))) return true;
+        }
+        return false;
+    }
+
+    // Whether a style or force-style value may draw on spaces; one from placeholders may.
+    private static boolean drawsOnSpaces(String value, boolean dynamic) {
+        if (value == null) return false;
+        if (dynamic) return true;
+        final Look look = Look.parse(value, 0f);
+        return look != null && StyleUtils.drawsOnSpaces(look.style);
     }
 
     // The look properties a look sets.
@@ -1902,11 +1961,12 @@ final class Compiler {
     // on each render, and an invalid one there leaves the look as it was: the plugin that
     // reports the value checks it.
     private static Token withLook(Token content, String raw, boolean dynamic, boolean force,
-                                  float phase, PlaceholderTable placeholders) {
+                                  float phase, PlaceholderTable placeholders, boolean blankSpaces) {
         if (raw == null) return content;
         if (dynamic) {
             final DynamicValue value = parseDynamicValue(raw, placeholders);
-            return Token.LookContent.create(content, value.staticParts, value.placeholderIndices, phase, force);
+            return Token.LookContent.create(content, value.staticParts, value.placeholderIndices, phase, force,
+                    blankSpaces);
         }
         final Look look = Look.parse(raw, phase);
         if (look == null) {
@@ -1915,7 +1975,7 @@ final class Compiler {
         // Only a shadow puts a $ into a valid style.
         if (!Platform.SHADOW_COLORS && raw.indexOf('$') >= 0) throw unsupported("Shadow colors", "4.18");
         if (look.isEmpty()) return content;
-        return Token.LookContent.create(content, look, force, isDynamic(content));
+        return Token.LookContent.create(content, look, force, isDynamic(content), blankSpaces);
     }
 
     /**
@@ -2147,6 +2207,9 @@ final class Compiler {
         private int contentStart;
         private boolean pipe;
         private TakenLook taken;
+        // Whether nothing around the group's content draws on spaces: neither the segments
+        // around nor this one's style, force-style and font.
+        private boolean blankSpaces;
 
         private void reset(
                 short outerDecorations,
@@ -2156,7 +2219,8 @@ final class Compiler {
                 TextColor inheritedColor,
                 ShadowColor inheritedShadow,
                 int contentStart,
-                TakenLook taken
+                TakenLook taken,
+                boolean blankSpaces
         ) {
             this.outerDecorations = outerDecorations;
             this.outerColor = outerColor;
@@ -2168,6 +2232,7 @@ final class Compiler {
             this.contentStart = contentStart;
             this.pipe = false;
             this.taken = taken;
+            this.blankSpaces = blankSpaces;
         }
 
         private void add(Token token) {

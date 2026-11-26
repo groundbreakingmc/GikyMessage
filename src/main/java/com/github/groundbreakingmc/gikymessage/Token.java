@@ -346,7 +346,8 @@ interface Token {
 
     // The look of a style or force-style action applied to its content: with force throughout
     // the content, otherwise only where the content's text leaves it unset. A value with
-    // placeholders is read on each render; the looks of its last values are kept.
+    // placeholders is read on each render; the looks of its last values are kept. blankSpaces
+    // tells that nothing around the content draws on spaces, so gradients may join them to runs.
     final class LookContent implements Token {
 
         private static final int CACHE_SIZE = 8;
@@ -358,33 +359,35 @@ interface Token {
         private final int[] placeholderIndices;
         private final float phase;
         private final boolean force;
+        private final boolean blankSpaces;
         // The looks of the last values, one per slot of their hash; null for a fixed value.
         private final AtomicReferenceArray<Look> looks;
 
-        static Token create(Token content, Look look, boolean force, boolean dynamic) {
-            if (!dynamic) return new Constant(applyLook(content.render(null, null), look, force));
+        static Token create(Token content, Look look, boolean force, boolean dynamic, boolean blankSpaces) {
+            if (!dynamic) return new Constant(applyLook(content.render(null, null), look, force, blankSpaces));
             // A plain style over content whose root style is fixed is applied to that root once.
             if (!force && look.colors == null && look.shadows == null
                     && (content instanceof PlainDyn || content instanceof DynChildren)) {
                 return withRootStyle(content, StyleUtils.resetsShadow(look.style)
                         ? StyleUtils.withoutShadow(look.style) : look.style);
             }
-            return new LookContent(content, look, NO_PARTS, NO_PH, 0f, force);
+            return new LookContent(content, look, NO_PARTS, NO_PH, 0f, force, blankSpaces);
         }
 
         static Token create(Token content, String[] staticParts, int[] placeholderIndices, float phase,
-                            boolean force) {
-            return new LookContent(content, null, staticParts, placeholderIndices, phase, force);
+                            boolean force, boolean blankSpaces) {
+            return new LookContent(content, null, staticParts, placeholderIndices, phase, force, blankSpaces);
         }
 
         private LookContent(Token content, Look look, String[] staticParts, int[] placeholderIndices,
-                            float phase, boolean force) {
+                            float phase, boolean force, boolean blankSpaces) {
             this.content = content;
             this.look = look;
             this.staticParts = staticParts;
             this.placeholderIndices = placeholderIndices;
             this.phase = phase;
             this.force = force;
+            this.blankSpaces = blankSpaces;
             this.looks = look == null ? new AtomicReferenceArray<>(CACHE_SIZE) : null;
         }
 
@@ -393,7 +396,7 @@ interface Token {
             final Component rendered = this.content.render(placeholders, numbers);
             final Look look = this.look != null ? this.look
                     : this.resolve(buildText(this.staticParts, this.placeholderIndices, placeholders, numbers));
-            return applyLook(rendered, look, this.force);
+            return applyLook(rendered, look, this.force, this.blankSpaces);
         }
 
         // An invalid value is kept as an empty look, so it is not read again either.
@@ -409,11 +412,11 @@ interface Token {
     }
 
     // The style first, so that a reset in it removes shadows before a shadow gradient is spread.
-    private static Component applyLook(Component component, Look look, boolean force) {
+    private static Component applyLook(Component component, Look look, boolean force, boolean blankSpaces) {
         Component result = component;
         if (!look.style.isEmpty()) result = applyStyle(result, look.style, force);
-        if (look.colors != null) result = applyGradient(result, look.colors, force);
-        if (look.shadows != null) result = applyGradient(result, look.shadows, force);
+        if (look.colors != null) result = applyGradient(result, look.colors, force, blankSpaces);
+        if (look.shadows != null) result = applyGradient(result, look.shadows, force, blankSpaces);
         return result;
     }
 
@@ -1145,15 +1148,17 @@ interface Token {
     }
 
     // Spreads a gradient over the characters of a component: each run of neighbouring characters
-    // of one color is a child of its own. With force it colors every character. Without force it skips the characters that have a
-    // color of their own, or a shadow for a shadow gradient, and counts them, so the gradient
-    // goes on after them. A component whose text is not its own, such as a translation, takes
-    // the color at its place.
-    private static Component applyGradient(Component component, Look.Gradient gradient, boolean force) {
+    // of one color is a child of its own. With force it colors every character. Without force it
+    // skips the characters that have a color of their own, or a shadow for a shadow gradient, and
+    // counts them, so the gradient goes on after them. A component whose text is not its own,
+    // such as a translation, takes the color at its place. With blankSpaces nothing around the
+    // component draws on spaces, so a space joins the run it is in: its color is not seen.
+    private static Component applyGradient(Component component, Look.Gradient gradient, boolean force,
+                                           boolean blankSpaces) {
         final Style[] styles = gradient.styles(countCodePoints(component));
         final ChildScratch scratch = childScratch();
         scratch.gradientIndex = 0;
-        return applyGradient(component, styles, gradient.shadow(), force, false, scratch);
+        return applyGradient(component, styles, gradient.shadow(), force, false, blankSpaces, scratch);
     }
 
     private static Component applyGradient(
@@ -1162,6 +1167,7 @@ interface Token {
             boolean shadow,
             boolean force,
             boolean inheritsOwn,
+            boolean blankSpaces,
             ChildScratch scratch
     ) {
         final boolean own = inheritsOwn
@@ -1171,17 +1177,19 @@ interface Token {
             return component;
         }
 
+        final boolean blank = blankSpaces && !StyleUtils.drawsOnSpaces(component.style());
         final List<Component> originalChildren = component.children();
         final String text = component instanceof TextComponent textComponent ? textComponent.content() : null;
         final int textLength = text == null ? 0 : text.codePointCount(0, text.length());
-        final int runs = text == null ? 0 : countRuns(styles, scratch.gradientIndex, textLength);
+        final int runs = text == null ? 0 : countRuns(text, styles, scratch.gradientIndex, blank);
         // Text of one color, or text that is not the component's own, takes one style itself.
         final boolean whole = text == null || runs == 1;
         final int split = whole ? 0 : runs;
 
         final Component self;
         if (whole) {
-            final Style style = styles[Math.min(scratch.gradientIndex, styles.length - 1)];
+            final int shown = text == null ? 0 : firstShown(text, blank);
+            final Style style = styles[Math.min(scratch.gradientIndex + shown, styles.length - 1)];
             self = component.style(component.style().merge(style));
             scratch.gradientIndex += textLength;
         } else if (split > 0) {
@@ -1196,14 +1204,20 @@ interface Token {
             int outputIndex = 0;
             int offset = 0;
             for (int run = 0; run < split; run++) {
-                final Style style = styles[scratch.gradientIndex];
                 final int start = offset;
-                final int firstCodePoint = text.codePointAt(start);
-                do {
-                    offset += Character.charCount(text.codePointAt(offset));
+                // The style of the run's first character that is not a blank space.
+                Style style = null;
+                while (offset < text.length()) {
+                    final int codePoint = text.codePointAt(offset);
+                    if (!blank || codePoint != ' ') {
+                        if (style == null) style = styles[scratch.gradientIndex];
+                        else if (styles[scratch.gradientIndex] != style) break;
+                    }
+                    offset += Character.charCount(codePoint);
                     scratch.gradientIndex++;
-                } while (offset < text.length() && styles[scratch.gradientIndex] == style);
+                }
 
+                final int firstCodePoint = text.codePointAt(start);
                 final String value;
                 if (offset - start > Character.charCount(firstCodePoint)) {
                     value = text.substring(start, offset);
@@ -1217,7 +1231,7 @@ interface Token {
 
             for (int index = 0, size = originalChildren.size(); index < size; index++) {
                 children.setComponent(outputIndex++,
-                        applyGradient(originalChildren.get(index), styles, shadow, force, own, scratch));
+                        applyGradient(originalChildren.get(index), styles, shadow, force, own, blank, scratch));
             }
             return self.children(children);
         } finally {
@@ -1225,15 +1239,32 @@ interface Token {
         }
     }
 
-    // Runs of one style among this many styles from the given one. The gradient shares a style
-    // object only between neighbours, so comparing references finds the runs.
-    private static int countRuns(Style[] styles, int from, int length) {
-        if (length == 0) return 0;
-        int runs = 1;
-        for (int index = from + 1, end = from + length; index < end; index++) {
-            if (styles[index] != styles[index - 1]) runs++;
+    // The runs of one style in a text whose first character takes the style at from. The
+    // gradient shares a style object only between neighbours, so comparing references finds the
+    // runs. With blank, spaces belong to any run; text of spaces alone is one run.
+    private static int countRuns(String text, Style[] styles, int from, boolean blank) {
+        int runs = 0;
+        Style current = null;
+        for (int offset = 0, index = from; offset < text.length(); index++) {
+            final int codePoint = text.codePointAt(offset);
+            offset += Character.charCount(codePoint);
+            if (blank && codePoint == ' ') continue;
+            if (styles[index] != current) {
+                runs++;
+                current = styles[index];
+            }
         }
-        return runs;
+        return runs == 0 && !text.isEmpty() ? 1 : runs;
+    }
+
+    // The index of the first character whose color is seen: not a blank space. Zero for none.
+    // The spaces before it are one char each, so its char index is its index.
+    private static int firstShown(String text, boolean blank) {
+        if (!blank) return 0;
+        for (int index = 0; index < text.length(); index++) {
+            if (text.charAt(index) != ' ') return index;
+        }
+        return 0;
     }
 
     private static ChildScratch childScratch() {

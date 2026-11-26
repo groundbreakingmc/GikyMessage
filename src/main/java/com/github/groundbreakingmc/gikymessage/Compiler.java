@@ -827,9 +827,15 @@ final class Compiler {
                     quoted = false;
                     valueStart = position;
 
-                    while (position < actionEnd && source[position] != ',') {
-                        //noinspection IfStatementMissingBreakInLoop
-                        if (detectDynamic && source[position] == '{') {
+                    // A comma inside paired parentheses belongs to the value.
+                    int depth = 0;
+                    while (position < actionEnd && (source[position] != ',' || depth > 0)) {
+                        final char character = source[position];
+                        if (character == '(') {
+                            depth++;
+                        } else if (character == ')') {
+                            depth--;
+                        } else if (detectDynamic && character == '{') {
                             dynamicValue = true;
                         }
 
@@ -1710,7 +1716,12 @@ final class Compiler {
                 while (position < end && src[position] != ',') position++;
             } else {
                 final int valueStart = position;
-                while (position < end && src[position] != ',') position++;
+                int depth = 0;
+                while (position < end && (src[position] != ',' || depth > 0)) {
+                    if (src[position] == '(') depth++;
+                    else if (src[position] == ')') depth--;
+                    position++;
+                }
                 int valueEnd = position;
                 while (valueEnd > valueStart && src[valueEnd - 1] == ' ') valueEnd--;
                 if (look) value.append(src, valueStart, valueEnd - valueStart);
@@ -1864,21 +1875,28 @@ final class Compiler {
 
     // Finds the ) that closes the action list opened at start. The list is read the way its
     // actions are: a quote opens a quoted value only as the first character of a value, so an
-    // apostrophe inside an unquoted value, as in show:Don't, is ordinary text.
+    // apostrophe inside an unquoted value, as in show:Don't, is ordinary text. Parentheses
+    // inside an unquoted value are paired, as in url:en.wikipedia.org/wiki/Java_(language).
     private static int findClosingParen(char[] src, int start) {
         int pos = start + 1;
         final int len = src.length;
         boolean inName = true;
         boolean valueStart = false;
+        int depth = 0;
         while (pos < len) {
             final char c = src[pos];
-            if (c == ')') return pos;
+            if (c == ')' && depth == 0) return pos;
             if (inName) {
                 if (c == ':') {
                     inName = false;
                     valueStart = true;
                 }
-            } else if (c == ',') {
+            } else if (c == '(') {
+                valueStart = false;
+                depth++;
+            } else if (c == ')') {
+                depth--;
+            } else if (c == ',' && depth == 0) {
                 inName = true;
                 valueStart = false;
             } else if (valueStart && c != ' ') {

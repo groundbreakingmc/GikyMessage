@@ -1144,8 +1144,8 @@ interface Token {
         return count;
     }
 
-    // Spreads a gradient over the characters of a component, each character a child of its own.
-    // With force it colors every character. Without force it skips the characters that have a
+    // Spreads a gradient over the characters of a component: each run of neighbouring characters
+    // of one color is a child of its own. With force it colors every character. Without force it skips the characters that have a
     // color of their own, or a shadow for a shadow gradient, and counts them, so the gradient
     // goes on after them. A component whose text is not its own, such as a translation, takes
     // the color at its place.
@@ -1174,9 +1174,10 @@ interface Token {
         final List<Component> originalChildren = component.children();
         final String text = component instanceof TextComponent textComponent ? textComponent.content() : null;
         final int textLength = text == null ? 0 : text.codePointCount(0, text.length());
-        // One character, or text that is not the component's own, takes one style itself.
-        final boolean whole = text == null || textLength == 1;
-        final int split = whole ? 0 : textLength;
+        final int runs = text == null ? 0 : countRuns(styles, scratch.gradientIndex, textLength);
+        // Text of one color, or text that is not the component's own, takes one style itself.
+        final boolean whole = text == null || runs == 1;
+        final int split = whole ? 0 : runs;
 
         final Component self;
         if (whole) {
@@ -1194,13 +1195,24 @@ interface Token {
         try {
             int outputIndex = 0;
             int offset = 0;
-            for (int index = 0; index < split; index++) {
-                final int codePoint = text.codePointAt(offset);
-                final String value = codePoint < CHAR_CACHE.length
-                        ? CHAR_CACHE[codePoint]
-                        : Character.toString(codePoint);
-                children.setComponent(outputIndex++, Component.text(value, styles[scratch.gradientIndex++]));
-                offset += Character.charCount(codePoint);
+            for (int run = 0; run < split; run++) {
+                final Style style = styles[scratch.gradientIndex];
+                final int start = offset;
+                final int firstCodePoint = text.codePointAt(start);
+                do {
+                    offset += Character.charCount(text.codePointAt(offset));
+                    scratch.gradientIndex++;
+                } while (offset < text.length() && styles[scratch.gradientIndex] == style);
+
+                final String value;
+                if (offset - start > Character.charCount(firstCodePoint)) {
+                    value = text.substring(start, offset);
+                } else {
+                    value = firstCodePoint < CHAR_CACHE.length
+                            ? CHAR_CACHE[firstCodePoint]
+                            : Character.toString(firstCodePoint);
+                }
+                children.setComponent(outputIndex++, Component.text(value, style));
             }
 
             for (int index = 0, size = originalChildren.size(); index < size; index++) {
@@ -1211,6 +1223,17 @@ interface Token {
         } finally {
             releaseChildren(children);
         }
+    }
+
+    // Runs of one style among this many styles from the given one. The gradient shares a style
+    // object only between neighbours, so comparing references finds the runs.
+    private static int countRuns(Style[] styles, int from, int length) {
+        if (length == 0) return 0;
+        int runs = 1;
+        for (int index = from + 1, end = from + length; index < end; index++) {
+            if (styles[index] != styles[index - 1]) runs++;
+        }
+        return runs;
     }
 
     private static ChildScratch childScratch() {

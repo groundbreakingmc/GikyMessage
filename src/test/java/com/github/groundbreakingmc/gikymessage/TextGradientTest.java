@@ -91,6 +91,18 @@ class TextGradientTest extends TextTestBase {
         assertEquals(List.of(0xFF5555, 0xFFAA00, 0x5555FF), values(Text.of("[ABC](color:red-gold-blue)").render()));
     }
 
+    @Test
+    void neighboursOfOneColorShareANode() {
+        final Component steps = Text.of("[ABCDE](style:#000000-#000001)").render();
+        assertEquals(List.of("AB", "CDE"), texts(steps));
+        assertEquals(List.of(0x000000, 0x000001), values(steps));
+
+        final Component single = Text.of("[ABC](style:#000000-#000000)").render();
+        assertEquals(List.of("ABC"), texts(single));
+        assertEquals(List.of(0x000000), values(single));
+        assertEquals(0, single.children().size());
+    }
+
     private static List<Integer> values(Component component) {
         return colors(component).stream().map(TextColor::value).toList();
     }

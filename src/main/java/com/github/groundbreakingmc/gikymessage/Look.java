@@ -82,18 +82,25 @@ final class Look {
             return this.shadow;
         }
 
-        /** One style per character of a text this long; the first stop alone for no text. */
+        /**
+         * One style per character of a text this long; the first stop alone for no text.
+         * Neighbouring characters of one color share one style object, so a run of them is
+         * found by comparing references.
+         */
         Style[] styles(int length) {
             if (length == 0) return this.first;
             final int slot = length & 15;
             Style[] styles = this.cache.get(slot);
             if (styles == null || styles.length != length) {
                 styles = new Style[length];
+                int previous = 0;
                 for (int index = 0; index < length; index++) {
                     final float position = length == 1 ? 0f : (float) index / (length - 1);
-                    styles[index] = this.style(this.phase == 0f
+                    final int color = this.phase == 0f
                             ? StyleUtils.interpolate(this.stops, position)
-                            : StyleUtils.interpolateCycle(this.stops, position, this.phase));
+                            : StyleUtils.interpolateCycle(this.stops, position, this.phase);
+                    styles[index] = index > 0 && color == previous ? styles[index - 1] : this.style(color);
+                    previous = color;
                 }
                 this.cache.set(slot, styles);
             }

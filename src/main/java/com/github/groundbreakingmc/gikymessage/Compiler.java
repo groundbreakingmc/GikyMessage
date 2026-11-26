@@ -534,7 +534,7 @@ final class Compiler {
 
     // The same color or shadow. Instances of different classes, such as a named color and a hex
     // one on an Adventure that keeps them apart, stay different.
-    private static boolean same(Object first, Object second) {
+    static boolean same(Object first, Object second) {
         return first == second || first != null && second != null && first.getClass() == second.getClass()
                 && first.equals(second);
     }

@@ -113,13 +113,13 @@ class BoundContextTest {
             return null;
         }));
         assertThrows(NullPointerException.class, () -> Text.of("", null));
-        assertThrows(NullPointerException.class, () -> Text.cacheableOf(null, null));
+        assertThrows(NullPointerException.class, () -> Text.cacheableOf((String) null, null));
     }
 
     @Test
     void emptyAndStaticTextsNeverBindOrReadContexts() {
         ResolverFactory<Object> factory = key -> { throw new AssertionError(key); };
-        assertSame(Text.EMPTY, Text.of(null, factory));
+        assertSame(Text.EMPTY, Text.of((String) null, factory));
         assertSame(Text.EMPTY, Text.cacheableOf("", factory));
         for (Text<Object> text : List.of(Text.of("static", factory), Text.cacheableOf("&astatic", factory))) {
             assertSame(text.render(), text.render(new Object()));

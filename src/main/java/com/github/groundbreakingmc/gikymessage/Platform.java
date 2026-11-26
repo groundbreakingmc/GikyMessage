@@ -29,7 +29,7 @@ final class Platform {
 
     // The method must exist on the class this library links against. Another copy of Adventure
     // on a different class loader can make the argument types resolvable without it.
-    private static boolean declares(Class<?> type, String name) {
+    static boolean declares(Class<?> type, String name) {
         try {
             for (final Method method : type.getMethods()) {
                 if (method.getName().equals(name)) return true;

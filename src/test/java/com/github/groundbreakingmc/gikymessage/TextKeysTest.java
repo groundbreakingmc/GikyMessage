@@ -14,7 +14,7 @@ class TextKeysTest extends TextTestBase {
     @Test
     void staticTextsHaveNoKeys() {
         assertTrue(Text.EMPTY.keys().isEmpty());
-        assertTrue(Text.of(null).keys().isEmpty());
+        assertTrue(Text.of((String) null).keys().isEmpty());
         assertTrue(Text.of("Plain text").keys().isEmpty());
         assertTrue(Text.of("&aStyled [group](run:\"/spawn\")").keys().isEmpty());
         assertTrue(Text.of("\\{escaped\\} and {unclosed").keys().isEmpty());

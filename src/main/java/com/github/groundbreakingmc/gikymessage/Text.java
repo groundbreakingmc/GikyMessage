@@ -8,6 +8,7 @@ import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * A compiled Adventure template with handlers bound to its unique placeholder keys.
@@ -111,6 +112,105 @@ public sealed interface Text<C> permits TextImpl {
      */
     static <C> @NotNull Text<C> cacheableOf(@Nullable String raw, @NotNull ResolverFactory<C> factory) {
         return Compiler.compile(raw, true, Objects.requireNonNull(factory, "factory"));
+    }
+
+    /**
+     * Compiles a component as {@link #of(String)} compiles its format string
+     * {@link #format(Component)}: text in braces, such as {@code {player}}, is a placeholder.
+     *
+     * @param component the component
+     * @return the compiled text
+     * @throws NullPointerException if component is null
+     * @throws TextFormatException  if the component holds something no format string shows, as
+     *                              {@link #format(Component, Pattern)} tells
+     * @since 1.0
+     */
+    static @NotNull Text<Void> of(@NotNull Component component) {
+        return Compiler.compile(format(component), false, null);
+    }
+
+    /**
+     * Compiles a component and binds its placeholders as {@link #of(String, ResolverFactory)}
+     * does; text in braces, such as {@code {player}}, is a placeholder.
+     *
+     * @param component the component
+     * @param factory   the factory used only during this call
+     * @param <C>       the render context type
+     * @return the compiled text with its bound handlers
+     * @throws NullPointerException if component or factory is null
+     * @throws TextFormatException  if the component holds something no format string shows, as
+     *                              {@link #format(Component, Pattern)} tells
+     * @throws RuntimeException     if binding fails; remaining keys are not bound
+     * @since 1.0
+     */
+    static <C> @NotNull Text<C> of(@NotNull Component component, @NotNull ResolverFactory<C> factory) {
+        return of(component, FormatWriter.BRACES, factory);
+    }
+
+    /**
+     * Compiles a component and binds its placeholders as {@link #of(String, ResolverFactory)}
+     * does, with placeholders written the way the pattern matches them, such as
+     * {@code %([^%]+)%} for {@code %player%}.
+     *
+     * @param component    the component
+     * @param placeholders the pattern of a placeholder, with the key in group 1
+     * @param factory      the factory used only during this call
+     * @param <C>          the render context type
+     * @return the compiled text with its bound handlers
+     * @throws NullPointerException     if an argument is null
+     * @throws IllegalArgumentException if the pattern has no group
+     * @throws TextFormatException      if the component holds something no format string shows,
+     *                                  as {@link #format(Component, Pattern)} tells
+     * @throws RuntimeException         if binding fails; remaining keys are not bound
+     * @since 1.0
+     */
+    static <C> @NotNull Text<C> of(@NotNull Component component, @NotNull Pattern placeholders,
+                                   @NotNull ResolverFactory<C> factory) {
+        return Compiler.compile(format(component, placeholders), false, Objects.requireNonNull(factory, "factory"));
+    }
+
+    /**
+     * Writes a component as a format string; text in braces, such as {@code {player}}, stays a
+     * placeholder.
+     *
+     * @param component the component
+     * @return the format string
+     * @throws NullPointerException if component is null
+     * @throws TextFormatException  if the component holds something no format string shows, as
+     *                              {@link #format(Component, Pattern)} tells
+     * @since 1.0
+     */
+    static @NotNull String format(@NotNull Component component) {
+        return format(component, FormatWriter.BRACES);
+    }
+
+    /**
+     * Writes a component as a format string that compiles to a component that looks and acts
+     * the same. Text that the pattern matches becomes a placeholder with the key of group 1; all
+     * other text is escaped where it would read as a code, a segment or a placeholder. Codes can
+     * only switch a decoration on, so one a component switches off is written as not set, which
+     * the text then shows the same way unless the components around it set that decoration.
+     *
+     * <p>Text, translations without arguments, heads and sprites are written, with their
+     * colors, decorations, shadows, fonts, insertions, texts on hover and clicks that run or
+     * suggest a command, open a link, copy text or change a page. Anything else has no format
+     * string: keybinds, scores, selectors, NBT values, translation arguments, items and
+     * entities on hover, and other clicks.
+     *
+     * @param component    the component
+     * @param placeholders the pattern of a placeholder, with the key in group 1
+     * @return the format string
+     * @throws NullPointerException     if an argument is null
+     * @throws IllegalArgumentException if the pattern has no group
+     * @throws TextFormatException      if the component holds something no format string shows
+     * @since 1.0
+     */
+    static @NotNull String format(@NotNull Component component, @NotNull Pattern placeholders) {
+        Objects.requireNonNull(component, "component");
+        if (placeholders.matcher("").groupCount() < 1) {
+            throw new IllegalArgumentException("The pattern of a placeholder needs the key in group 1: " + placeholders);
+        }
+        return FormatWriter.write(component, placeholders);
     }
 
     /**

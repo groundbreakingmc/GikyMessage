@@ -62,6 +62,23 @@ final class Heads {
     }
 
     /**
+     * The value that names a head, in a form {@link #fromValue} reads. The textures value of its
+     * profile comes first, since it shows the skin without a lookup, then the UUID, the player
+     * name and the skin texture.
+     *
+     * @param head the head
+     * @return the value, or null for a head that names none of them
+     */
+    static String valueOf(PlayerHeadObjectContents head) {
+        for (final PlayerHeadObjectContents.ProfileProperty property : head.profileProperties()) {
+            if (property.name().equals("textures")) return property.value();
+        }
+        if (head.id() != null) return head.id().toString();
+        if (head.name() != null) return head.name();
+        return head.texture() != null ? head.texture().asString() : null;
+    }
+
+    /**
      * The head a placeholder reported as a component, shown with or without the hat layer. A
      * plugin reports the skin of a player that way, as the server has it, including one set by
      * a skin plugin: {@code Component.object(ObjectContents.playerHead(player))} on Paper.

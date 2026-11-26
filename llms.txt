@@ -130,7 +130,8 @@ accepted.
   `[&e/spawn](suggest, show:&7Teleport)`, `[{player}](head)`. `if` without a value is in
   section 4. Any other action without a value, and an empty value such as `show:` or `font:""`, is
   a load error.
-- Quote a value that contains `,` or `)`, with `"…"` or `'…'`.
+- Quote a value that contains `,` or a `)` without its `(`, with `"…"` or `'…'`. Parentheses in
+  pairs, and commas between them, belong to the value: `url:en.wikipedia.org/wiki/Java_(language)`.
 - A quote opens a quoted value only as the first character of a value. Anywhere else `'` and `"` are
   ordinary characters, so `show:Don't click` needs no quotes. Inside a quoted value the other kind
   of quote is ordinary too: `show:"&7It's free, try it"`.
@@ -266,8 +267,8 @@ The MiniMessage format itself: https://docs.papermc.io/adventure/minimessage/for
 5. Click, hover, insert, font, gradient, rainbow, lang, head and sprite tags become actions of a
    segment around the text they wrap. Tags that wrap the same text become one segment with several
    actions. Ranges that overlap without nesting are split into several segments.
-6. Convert hover text recursively into a `show:` value. Quote it when it contains `,` or `)` or
-   starts with a quote (section 3.1); inside the quotes write a quote of the same kind as `\"` or
+6. Convert hover text recursively into a `show:` value. Quote it when it contains `,` or an unpaired `)`
+   or starts with a quote (section 3.1); inside the quotes write a quote of the same kind as `\"` or
    `\'`.
 7. Write each result in YAML single quotes.
 
@@ -453,7 +454,7 @@ On an older Adventure, a message that uses these features fails to load with a
   followed by `(`; an `&` before a letter, digit or `#`, and
   a `#` or `$` before six hex characters, are written `\&`, `\#`, `\$` when they are meant as text.
 - Every segment is closed with `]`, and every `(` after `]` has its `)`.
-- Values with `,` or `)` are quoted, and a quote inside them is written `\"` or `\'`.
+- Values with `,` or an unpaired `)` are quoted, and a quote inside them is written `\"` or `\'`.
 - Every action name is one of section 3.2, each action is given once, and a segment has at most one
   click action.
 - Gradients have at least two colors joined by `-`, with no spaces around it.

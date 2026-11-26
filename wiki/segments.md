@@ -89,8 +89,8 @@ format, placeholders included, and `\n` starts a new line in it:
 ![A three-line tooltip with the player's name, rank and playtime](images/en/seg-show.svg)
 
 > [!IMPORTANT]
-> A comma ends the action and a closing parenthesis ends the whole list, so put text that contains
-> either in quotes. Everything else works inside quotes as usual, `\n` included; only a quote needs
+> A comma ends the action and a closing parenthesis without its pair ends the whole list, so put
+> text that contains either in quotes. Everything else works inside quotes as usual, `\n` included; only a quote needs
 > a backslash: `\"`.
 >
 > ```text
@@ -254,8 +254,10 @@ The font name is fixed text; placeholders don't work here.
   purpose.
 - Action names are lower case. An unknown action, such as `RUN:`, stops the message from loading
   with an error, and so do an empty value and an action given twice.
-- Put values that contain a comma or a closing parenthesis in quotes, `"…"` or `'…'`:
-  `show:"Spawn (safe zone)"`. Inside them only a quote needs a backslash: `\"`.
+- Put values that contain a comma or a closing parenthesis without its pair in quotes, `"…"` or
+  `'…'`: `show:"Sad :)"`. Parentheses in pairs, together with commas between them, belong to the
+  value: `show:Spawn (safe zone)`, `url:en.wikipedia.org/wiki/Java_(language)`. Inside quotes only a
+  quote needs a backslash: `\"`.
 - `[` opens a segment only when its `]` is followed by `(`; other brackets are text. An action list
   without its closing `)` is an error ([Escaping](escapes.md)).
 

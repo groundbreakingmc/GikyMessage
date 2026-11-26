@@ -56,7 +56,8 @@ Brackets without `(` right after them are plain text: `&8[&6VIP&8]`.
 | `lang:item.minecraft.diamond` | [Translation](translations.md) to the player's language |
 | `transform:compact`, `transform:"upper max:10"` | [Transforms](transforms.md) |
 
-- Separate actions with commas; quote values that contain a comma or `)`: `run:"/say a, b"`.
+- Separate actions with commas; quote values that contain a comma or an unpaired `)`:
+  `run:"/say a, b"`. Paired parentheses need no quotes: `url:en.wikipedia.org/wiki/Java_(language)`.
 - Inside quotes write `\"` for a quote; `\n` and the other escapes work as everywhere.
 - `run`, `suggest`, `url`, `copy`, `insert`, `head` and `flat-head` without a value take the
   segment's text.

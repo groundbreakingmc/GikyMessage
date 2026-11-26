@@ -163,6 +163,9 @@ insert, such as a colored prefix or a highlighted mention, stay as they are:
 &a[&bText](color:red)       Text stays aqua
 ```
 
+A color code or `&r` inside the segment ends only the styles of codes, not the look of the action:
+in `&l[&6VIP &f{player}](style:bold)` the name is white and still bold.
+
 `reset` in `style:` resets the shadow as well. If a value from a placeholder isn't valid — for
 example, it's empty — the segment keeps the look it had before it. A fixed value that isn't valid
 stops the message from loading with an error. When a segment has several,

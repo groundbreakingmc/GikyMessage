@@ -36,7 +36,7 @@ https://github.com/groundbreakingmc/GikyMessage/tree/main/wiki
 | `&0`…`&9`, `&a`…`&f` | Named color (table below). Codes are case-insensitive. |
 | `&#RRGGBB`, `#RRGGBB` | Hex color, always six digits. The `&` is optional. |
 | `&l` `&o` `&n` `&m` `&k` | Bold, italic, underlined, strikethrough, obfuscated. |
-| `&r` | Plain text: no color, decorations or shadow. Inside a segment it also cancels the style inherited from outside; the segment's click and hover stay. |
+| `&r` | Plain text: no color, decorations or shadow from codes. Inside a segment it also ends the codes from before the segment; the segment's actions, `color:`, `style:` and `shadow:` included, stay. |
 | `$#RRGGBB`, `$RRGGBB` | Opaque text shadow in that color, always six digits. The `#` is optional. |
 | `$#RRGGBB:AA` | Shadow with alpha after a colon: `00` transparent … `ff` opaque. |
 | `$#000000:00` | No shadow. |
@@ -114,7 +114,8 @@ accepted.
 - A segment's `color:`, `style:` and `shadow:` set only what its own text leaves unset. Codes inside
   the segment, nested segments and formatted parts that placeholders insert keep their look:
   `&a[&bText](color:red)` stays aqua. The look from codes before the segment is replaced:
-  `&7[{message}](style:gold)` is gold.
+  `&7[{message}](style:gold)` is gold. A color code or `&r` inside the segment ends only codes:
+  in `&l[&6VIP &f{player}](style:bold)` the name is white and bold.
 - `force-color:`, `force-style:` and `force-shadow:` override everything inside the segment, nested
   segments and placeholder parts included: `[&bText](force-color:red)` is red.
 

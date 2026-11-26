@@ -1061,7 +1061,8 @@ final class Compiler {
                     Token.Condition.both(condition(ifValue, ifDynamic, false, placeholders), unless), scratch);
         }
         final Token.Condition condition = Token.Condition.both(ifPlaceholders
-                ? placeholdersPresent(plainText(source, contentStart, contentEnd), placeholders)
+                ? placeholdersPresent((given & 1 << ACTION_ELSE_IF) != 0 ? "else-if" : "if",
+                plainText(source, contentStart, contentEnd), placeholders)
                 : condition(ifValue, ifDynamic, false, placeholders), unless);
         // A segment of a chain waits for the segments after it, which joinChains joins it with.
         if ((given & 1 << ACTION_ELSE_IF) != 0) return new Link(Link.ELSE_IF, segment, condition);
@@ -1106,8 +1107,8 @@ final class Compiler {
                     branchStart, branchEnd, false, true, scratch);
         }
         final Token.Condition first = firstPlaceholders
-                ? Token.Condition.both(placeholdersPresent(plainText(source, bounds[0], bounds[1]), placeholders),
-                condition)
+                ? Token.Condition.both(placeholdersPresent("if", plainText(source, bounds[0], bounds[1]),
+                placeholders), condition)
                 : condition;
         return choose(List.of(first), List.of(built[0]), built[1]);
     }
@@ -1227,10 +1228,10 @@ final class Compiler {
     }
 
     // Holds while every placeholder in the text has text; the text must have one.
-    private static Token.Condition placeholdersPresent(String text, PlaceholderTable placeholders) {
+    private static Token.Condition placeholdersPresent(String action, String text, PlaceholderTable placeholders) {
         final int[] indices = parseDynamicValue(text, placeholders).placeholderIndices;
         if (indices.length == 0) {
-            throw new TextFormatException("The if action without a value checks the placeholders of its "
+            throw new TextFormatException("The " + action + " action without a value checks the placeholders of its "
                     + "segment, and this one has none: " + text, null);
         }
         Token.Condition result = null;

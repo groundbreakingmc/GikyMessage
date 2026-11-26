@@ -67,6 +67,12 @@ final class IsolatedLibrary extends URLClassLoader {
                 .invoke(null, raw, factory));
     }
 
+    /** Calls {@code Text.format(component)} of this copy. */
+    String format(Object component) throws Exception {
+        final Class<?> componentType = this.loadClass("net.kyori.adventure.text.Component");
+        return (String) unwrap(() -> this.type("Text").getMethod("format", componentType).invoke(null, component));
+    }
+
     /** Calls {@code text.render(null)}, which runs the bound handlers. */
     Object render(Object text) throws Exception {
         return unwrap(() -> this.type("Text").getMethod("render", Object.class).invoke(text, new Object[]{null}));

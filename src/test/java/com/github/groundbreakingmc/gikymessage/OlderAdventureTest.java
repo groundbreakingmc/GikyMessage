@@ -85,6 +85,16 @@ class OlderAdventureTest {
     }
 
     @Test
+    void componentsWithoutShadowsOrObjectsAreWritten() throws Exception {
+        final net.kyori.adventure.text.Component component = TextTestBase.MM.deserialize(
+                "<gray>Hi <click:run_command:/spawn><hover:show_text:'<green>Go'><gold>[Spawn]</gold></hover></click> "
+                        + "<lang_or:block.stone:Stone> <click:change_page:2>Page</click>");
+        try (IsolatedLibrary library = new IsolatedLibrary(NEWER_TYPES)) {
+            assertEquals(Text.format(component), library.format(component));
+        }
+    }
+
+    @Test
     void theAdventureOnTheTestClassPathSupportsBoth() {
         assertTrue(Platform.SHADOW_COLORS);
         assertTrue(Platform.OBJECT_COMPONENTS);

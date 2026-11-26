@@ -45,6 +45,8 @@ final class Compiler {
     private static final byte ACTION_FORCE_STYLE = 17;
     private static final byte ACTION_ATLAS = 18;
     private static final byte ACTION_FLAT_HEAD = 19;
+    private static final byte ACTION_ELSE_IF = 20;
+    private static final byte ACTION_ELSE = 21;
 
     /** The actions done on a click, a bit per action code. */
     private static final int CLICK_ACTIONS =
@@ -54,10 +56,11 @@ final class Compiler {
             1 << ACTION_HEAD | 1 << ACTION_FLAT_HEAD | 1 << ACTION_SPRITE | 1 << ACTION_LANG;
     /**
      * The actions that may go without a value, a bit per action code: they take the text of
-     * their segment, and if takes its placeholders.
+     * their segment, if and else-if take its placeholders, and else takes nothing.
      */
     private static final int TEXT_ACTIONS = 1 << ACTION_RUN | 1 << ACTION_SUGGEST | 1 << ACTION_URL
-            | 1 << ACTION_COPY | 1 << ACTION_INSERT | 1 << ACTION_HEAD | 1 << ACTION_FLAT_HEAD | 1 << ACTION_IF;
+            | 1 << ACTION_COPY | 1 << ACTION_INSERT | 1 << ACTION_HEAD | 1 << ACTION_FLAT_HEAD | 1 << ACTION_IF
+            | 1 << ACTION_ELSE_IF | 1 << ACTION_ELSE;
 
     /** The color of a look, among the properties that actions take from codes. */
     private static final int LOOK_COLOR = 1 << 5;
@@ -449,6 +452,7 @@ final class Compiler {
                 hasDyn = false;
 
                 final Frame frame = stack[--depth];
+                frame.childCount = joinChains(frame.children, frame.childCount);
                 curDeco = frame.outerDecorations;
                 curColor = frame.outerColor;
                 curShadow = frame.outerShadow;
@@ -506,6 +510,7 @@ final class Compiler {
                 inhDeco, inhColor, inhShadow);
 
         if (pending != null) rootTokens = pushToken(rootTokens, rootTokenCnt++, pending);
+        rootTokenCnt = joinChains(rootTokens, rootTokenCnt);
 
         final Token root = rootTokenCnt == 1
                 ? rootTokens[0]
@@ -662,19 +667,15 @@ final class Compiler {
         String phaseValue = null;
         String transformValue = null;
 
+        // The value of if or else-if; without one they check the placeholders of the segment.
         String ifValue = null;
         boolean ifDynamic = false;
-        // The condition of if without a value, which is not read from text.
-        Token.Condition ifCondition = null;
+        boolean ifPlaceholders = false;
 
         String unlessValue = null;
         boolean unlessDynamic = false;
 
-        // In a group with branches, every if and unless in written order; created only then.
-        List<PendingCondition> branchConditions = null;
-
-        // Every action given so far, a bit per action code. Each is given once, except the
-        // conditions of a group with branches: there the n-th one decides about the n-th branch.
+        // Every action given so far, a bit per action code. Each is given once.
         int given = 0;
 
         int position = actionStart;
@@ -712,24 +713,24 @@ final class Compiler {
                 throw new TextFormatException("The " + name + " action needs a value, as in " + name + ":…", null);
             }
 
-            final boolean condition = action == ACTION_IF || action == ACTION_UNLESS;
-            if ((given & 1 << action) != 0 && !(condition && (pipe || branch))) {
+            if (action == ACTION_ELSE && !valueless) {
+                throw new TextFormatException("The else action takes no value; write else-if:… for a condition", null);
+            }
+
+            final boolean condition = action == ACTION_IF || action == ACTION_UNLESS || action == ACTION_ELSE_IF;
+            if ((given & 1 << action) != 0) {
                 throw new TextFormatException("The " + name + " action is given twice"
                         + (condition ? "; join the conditions with && or ||" : ""), null);
             }
             given |= 1 << action;
 
-            // if alone shows the segment while every placeholder in it has text. In a group with
-            // branches that is the placeholders of the branch it decides about, known later.
-            if (valueless && action == ACTION_IF) {
-                if (pipe) {
-                    if (branchConditions == null) branchConditions = new ArrayList<>(2);
-                    branchConditions.add(new PendingCondition(null, true, false));
-                } else if (!branch) {
-                    ifCondition = placeholdersPresent(plainText(source, contentStart, contentEnd), placeholders);
-                }
+            // if alone shows the segment while every placeholder in it has text; with branches,
+            // the placeholders of the first one.
+            if (valueless && (action == ACTION_IF || action == ACTION_ELSE_IF)) {
+                ifPlaceholders = true;
                 continue;
             }
+            if (action == ACTION_ELSE) continue;
 
             final String value;
             final boolean dynamic;
@@ -757,7 +758,7 @@ final class Compiler {
                             ACTION_INSERT,
                             ACTION_SHOW,
                             ACTION_HEAD, ACTION_FLAT_HEAD, ACTION_STYLE, ACTION_FORCE_STYLE, ACTION_LANG,
-                            ACTION_IF, ACTION_UNLESS -> true;
+                            ACTION_IF, ACTION_UNLESS, ACTION_ELSE_IF -> true;
 
                     default -> false;
                 };
@@ -876,22 +877,14 @@ final class Compiler {
 
                 case ACTION_TRANSFORM -> transformValue = value;
 
-                case ACTION_IF -> {
+                case ACTION_IF, ACTION_ELSE_IF -> {
                     ifValue = value;
                     ifDynamic = dynamic;
-                    if (pipe) {
-                        if (branchConditions == null) branchConditions = new ArrayList<>(2);
-                        branchConditions.add(new PendingCondition(value, dynamic, false));
-                    }
                 }
 
                 case ACTION_UNLESS -> {
                     unlessValue = value;
                     unlessDynamic = dynamic;
-                    if (pipe) {
-                        if (branchConditions == null) branchConditions = new ArrayList<>(2);
-                        branchConditions.add(new PendingCondition(value, dynamic, true));
-                    }
                 }
 
                 case ACTION_FONT -> fontValue = value;
@@ -920,6 +913,16 @@ final class Compiler {
         // A segment does one thing on a click and shows one kind of content.
         requireOne(given, CLICK_ACTIONS, "has one click action");
         requireOne(given, CONTENT_ACTIONS, "shows one of head, flat-head, sprite and lang");
+        requireOne(given, 1 << ACTION_IF | 1 << ACTION_ELSE_IF | 1 << ACTION_ELSE, "is one link of a chain");
+        if ((given & 1 << ACTION_ELSE) != 0 && (given & 1 << ACTION_UNLESS) != 0) {
+            throw new TextFormatException("The else action takes no condition; write else-if:… with it", null);
+        }
+        // A | splits the text of a segment with a condition into two branches.
+        final boolean conditional = (given & (1 << ACTION_IF | 1 << ACTION_UNLESS | 1 << ACTION_ELSE_IF)) != 0;
+        if (pipe && !branch && (given & 1 << ACTION_ELSE_IF) != 0) {
+            throw new TextFormatException("A segment with else-if has no branches of its own; write \\| for a | "
+                    + "that is text", null);
+        }
         if (atlasValue != null && selectedContentType != ACTION_SPRITE) {
             throw new TextFormatException("The atlas action names the atlas of a sprite, and this segment has none",
                     null);
@@ -1047,44 +1050,48 @@ final class Compiler {
         if (branch) return segment;
 
         // Conditions decide about the finished segment, so they apply last.
-        if (branchConditions != null) {
+        final Token.Condition unless = condition(unlessValue, unlessDynamic, true, placeholders);
+        if (pipe && conditional) {
             return choice(decorations, color, shadow, source, actionStart, actionEnd,
                     placeholders, inheritedDecorations, inheritedColor, inheritedShadow, taken,
-                    contentStart, contentEnd, branchConditions, scratch);
+                    contentStart, contentEnd, ifPlaceholders,
+                    Token.Condition.both(condition(ifValue, ifDynamic, false, placeholders), unless), scratch);
         }
-        final Token.Condition condition = Token.Condition.both(
-                ifCondition != null ? ifCondition : condition(ifValue, ifDynamic, false, placeholders),
-                condition(unlessValue, unlessDynamic, true, placeholders));
-        if (condition == null) return segment;
-        if (condition.isStatic()) return condition.holds(null, null) ? segment : EMPTY_SEGMENT;
-        return new Token.Conditional(segment, condition);
+        final Token.Condition condition = Token.Condition.both(ifPlaceholders
+                ? placeholdersPresent(plainText(source, contentStart, contentEnd), placeholders)
+                : condition(ifValue, ifDynamic, false, placeholders), unless);
+        // A segment of a chain waits for the segments after it, which joinChains joins it with.
+        if ((given & 1 << ACTION_ELSE_IF) != 0) return new Link(Link.ELSE_IF, segment, condition);
+        if ((given & 1 << ACTION_ELSE) != 0) return new Link(Link.ELSE, segment, null);
+        return condition == null ? segment : new Link(Link.IF, segment, condition);
     }
 
     /**
-     * Builds a group with branches: its content is split at every | outside nested groups, each
-     * branch is built with the group's actions, and the n-th if or unless decides about the
-     * n-th branch. A branch after the last condition is the fallback.
-     * Every branch starts in the group's style, as the text of a group without branches does.
-     * A condition without placeholders is decided here, so a branch it rules out is dropped and
-     * one it confirms ends the choice.
+     * Builds a segment with two branches, as in {@code [Yes|No](if:…)}: its content is split at
+     * the | outside nested segments, each branch is built with the segment's actions, and the
+     * first one is shown while the condition holds, the second one otherwise. Both start in the
+     * segment's style, as the text of a segment without branches does.
+     *
+     * @param firstPlaceholders whether the condition also needs every placeholder of the first
+     *                          branch to have text, for if without a value
+     * @param condition         the rest of the condition, or null
      */
     private static Token choice(short decorations, TextColor color, ShadowColor shadow, char[] source,
                                 int actionStart, int actionEnd, PlaceholderTable placeholders,
                                 short inheritedDecorations, TextColor inheritedColor, ShadowColor inheritedShadow,
-                                TakenLook taken, int contentStart, int contentEnd, List<PendingCondition> pending,
-                                StringBuilder scratch) {
+                                TakenLook taken, int contentStart, int contentEnd, boolean firstPlaceholders,
+                                Token.Condition condition, StringBuilder scratch) {
         final SegmentStart start = SegmentStart.of(decorations, color, shadow,
                 inheritedDecorations, inheritedColor, inheritedShadow, taken);
         // The start and the end of each branch in the source, one after another.
         final int[] bounds = splitBranches(source, contentStart, contentEnd);
-        final int used = bounds.length / 2;
-        if (used != pending.size() && used != pending.size() + 1) {
-            throw new TextFormatException("A segment with " + pending.size() + " conditions takes "
-                    + pending.size() + " or " + (pending.size() + 1) + " branches, and this one has "
-                    + used + "; write \\| for a | that is text", null);
+        if (bounds.length != 4) {
+            throw new TextFormatException("A segment with a condition and | shows one of two branches, as in "
+                    + "[Yes|No](if:…), and this one has " + bounds.length / 2 + "; join more with else-if and "
+                    + "else, and write \\| for a | that is text", null);
         }
-        final Token[] built = new Token[used];
-        for (int index = 0; index < used; index++) {
+        final Token[] built = new Token[2];
+        for (int index = 0; index < 2; index++) {
             final int branchStart = bounds[index * 2];
             final int branchEnd = bounds[index * 2 + 1];
             built[index] = buildBracketToken0(
@@ -1095,28 +1102,92 @@ final class Compiler {
                     placeholders, inheritedDecorations, inheritedColor, inheritedShadow, taken,
                     branchStart, branchEnd, false, true, scratch);
         }
-        final List<Token.Condition> conditions = new ArrayList<>(used);
-        final List<Token> branches = new ArrayList<>(used);
-        Token fallback = null;
-        for (int index = 0; index < used; index++) {
-            if (index == pending.size()) {
-                fallback = built[index];
-                break;
+        final Token.Condition first = firstPlaceholders
+                ? Token.Condition.both(placeholdersPresent(plainText(source, bounds[0], bounds[1]), placeholders),
+                condition)
+                : condition;
+        return choose(List.of(first), List.of(built[0]), built[1]);
+    }
+
+    /**
+     * Joins every segment with if or unless and the else-if and else segments right after it
+     * into one choice, in place.
+     *
+     * @return the number of tokens left
+     */
+    private static int joinChains(Token[] tokens, int count) {
+        int written = 0;
+        for (int index = 0; index < count; index++) {
+            if (!(tokens[index] instanceof Link first)) {
+                tokens[written++] = tokens[index];
+                continue;
             }
-            final PendingCondition next = pending.get(index);
-            final Token.Condition condition = next.value == null
-                    ? placeholdersPresent(plainText(source, bounds[index * 2], bounds[index * 2 + 1]), placeholders)
-                    : condition(next.value, next.dynamic, next.negated, placeholders);
+            if (first.kind != Link.IF) {
+                throw new TextFormatException("The " + (first.kind == Link.ELSE ? "else" : "else-if")
+                        + " action goes right after a segment with if, unless or else-if, with no text between "
+                        + "them and no else before it", null);
+            }
+            final List<Token.Condition> conditions = new ArrayList<>(2);
+            final List<Token> branches = new ArrayList<>(2);
+            conditions.add(first.condition);
+            branches.add(first.segment);
+            Token fallback = null;
+            while (index + 1 < count && tokens[index + 1] instanceof Link next && next.kind != Link.IF) {
+                index++;
+                if (next.kind == Link.ELSE) {
+                    fallback = next.segment;
+                    break;
+                }
+                conditions.add(next.condition);
+                branches.add(next.segment);
+            }
+            tokens[written++] = choose(conditions, branches, fallback);
+        }
+        return written;
+    }
+
+    /**
+     * The first branch whose condition holds, otherwise the fallback, or nothing without one. A
+     * condition without placeholders is decided here: a branch it rules out is dropped and one
+     * it confirms becomes the fallback in place of the branches after it.
+     */
+    private static Token choose(List<Token.Condition> conditions, List<Token> branches, Token fallback) {
+        final List<Token.Condition> kept = new ArrayList<>(conditions.size());
+        final List<Token> shown = new ArrayList<>(branches.size());
+        for (int index = 0; index < conditions.size(); index++) {
+            final Token.Condition condition = conditions.get(index);
             if (condition.isStatic()) {
                 if (!condition.holds(null, null)) continue;
-                fallback = built[index];
+                fallback = branches.get(index);
                 break;
             }
-            conditions.add(condition);
-            branches.add(built[index]);
+            kept.add(condition);
+            shown.add(branches.get(index));
         }
-        if (conditions.isEmpty()) return fallback != null ? fallback : EMPTY_SEGMENT;
-        return new Token.Choice(conditions.toArray(new Token.Condition[0]), branches.toArray(new Token[0]), fallback);
+        if (kept.isEmpty()) return fallback != null ? fallback : EMPTY_SEGMENT;
+        if (kept.size() == 1 && fallback == null) return new Token.Conditional(shown.get(0), kept.get(0));
+        return new Token.Choice(kept.toArray(new Token.Condition[0]), shown.toArray(new Token[0]), fallback);
+    }
+
+    /**
+     * A segment of a chain, as compiled: a segment with if or unless that may start one, or an
+     * else-if or else segment that continues the one before it. joinChains replaces it with the
+     * chain once its level of the template is read, so it is never rendered.
+     *
+     * @param kind      {@link #IF}, {@link #ELSE_IF} or {@link #ELSE}
+     * @param segment   the segment without its condition
+     * @param condition the condition, or null for else
+     */
+    private record Link(byte kind, Token segment, Token.Condition condition) implements Token {
+
+        static final byte IF = 0;
+        static final byte ELSE_IF = 1;
+        static final byte ELSE = 2;
+
+        @Override
+        public Component render(Object[] placeholders, long[] numbers) {
+            throw new IllegalStateException("A chain is joined while compiling");
+        }
     }
 
     // The start and the end of each branch: the content split at every | outside nested
@@ -1234,11 +1305,6 @@ final class Compiler {
             return digits - index + (StyleUtils.parseAlpha(src, digits + 6) == -1 ? 6 : 9);
         }
         return 0;
-    }
-
-    // An if or unless of a group with branches, compiled once the branches are built. An if
-    // without a value has none here and checks the placeholders of its branch.
-    private record PendingCondition(String value, boolean dynamic, boolean negated) {
     }
 
     private static Token transform(Token content, Transforms transforms) {
@@ -1883,7 +1949,7 @@ final class Compiler {
     private static final String[] ACTION_NAMES = {
             null, "run", "suggest", "url", "copy", "insert", "show", "head", "sprite", "page",
             "style", "font", "lang", "phase", "if", "unless", "transform", "force-style", "atlas",
-            "flat-head"
+            "flat-head", "else-if", "else"
     };
 
     private static byte actionType(char[] source, int offset, int length) {

@@ -223,7 +223,7 @@ public sealed interface Text<C> permits TextImpl {
     @NotNull Component render();
 
     /**
-     * Calls each bound handler once in compiler registration order before checking
+     * Calls each bound handler once, in the order of {@link #keys()}, before checking
      * the result cache. Repeated keys share one value. No key lookup or binding is
      * performed here. Keys without a handler keep their literal fallback.
      *
@@ -246,9 +246,10 @@ public sealed interface Text<C> permits TextImpl {
     @NotNull BoundText<C> bind(@Nullable C context);
 
     /**
-     * Returns the unique placeholder keys of this template, without braces, in compiler
-     * registration order: the order in which they were bound and in which their handlers
-     * run. Keys in content replaced by an action and keys without a handler are included.
+     * Returns the unique placeholder keys of this template, without braces, in the order the
+     * template first names them: the order in which they are bound and in which their
+     * handlers run. Keys in content replaced by an action and keys without a handler are
+     * included.
      * A text without keys renders the same component on every call.
      *
      * @return an unmodifiable list, empty when the template has no placeholders

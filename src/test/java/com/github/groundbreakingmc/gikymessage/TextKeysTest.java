@@ -21,11 +21,20 @@ class TextKeysTest extends TextTestBase {
     }
 
     @Test
-    void keysAreUniqueCaseSensitiveAndInRegistrationOrder() {
+    void keysAreUniqueCaseSensitiveAndInTheOrderOfTheTemplate() {
         assertEquals(List.of("b", "a", "A", "c", "d"),
                 Text.of("{b} &c{a} {b} {A} [{c}](show:\"{d} {a}\")").keys());
         assertEquals(List.of("", "owner:name", "papi_some_key"),
                 Text.of("{} {owner:name} {papi_some_key}").keys());
+    }
+
+    @Test
+    void actionsBindTheirKeysInTheOrderTheyAreWritten() {
+        assertEquals(List.of("name", "clan", "target", "hidden", "rank"),
+                Text.of("[{name}](if:{clan}, run:/msg {target}, unless:{hidden}) {rank}").keys());
+        assertEquals(List.of("hidden", "clan"), Text.of("[x](unless:{hidden}, if:{clan})").keys());
+        assertEquals(List.of("hover", "inner", "command", "copied"),
+                Text.of("[x](show:'{hover} [{inner}](run:/{command})', copy:{copied})").keys());
     }
 
     @Test

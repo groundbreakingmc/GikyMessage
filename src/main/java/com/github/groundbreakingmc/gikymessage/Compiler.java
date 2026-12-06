@@ -920,6 +920,9 @@ final class Compiler {
                     forceStyleDynamic = dynamic;
                 }
             }
+            // Bound as the action is read, so the keys follow the order the template names them
+            // in, whenever each action is built.
+            if (dynamic) placeholders.internAll(action == ACTION_SHOW ? showText : value);
         }
 
         // A segment does one thing on a click and shows one kind of content.
@@ -2292,6 +2295,15 @@ final class Compiler {
             final int index = this.add(key);
             this.indices.put(key, index);
             return index;
+        }
+
+        // Binds every placeholder of an action value, in the order it names them.
+        private void internAll(String value) {
+            for (int start = placeholderStart(value, 0); start != -1; ) {
+                final int end = value.indexOf('}', start + 1);
+                this.intern(value, start + 1, end - start - 1);
+                start = placeholderStart(value, end + 1);
+            }
         }
 
         private int add(String key) {

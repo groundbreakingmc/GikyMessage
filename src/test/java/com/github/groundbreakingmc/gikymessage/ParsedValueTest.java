@@ -158,9 +158,9 @@ class ParsedValueTest {
                 new Parsed("42", PLAIN), new Parsed("42", RED), new Parsed("", PLAIN), new Parsed("x", NESTED),
                 new Parsed("{value}", PLAIN), new Parsed("gone", NOTHING), new Parsed(null, PLAIN)};
         final List<String> templates = List.of("{value}", "{value}/{suffix}/{value}",
-                "[{value}/{suffix}](color:red,style:bold)",
-                "[{value}{value}/{suffix}](color:c-e)",
-                "[x](copy:'{value}/{suffix}',show:'[{value}](color:blue)')",
+                "[{value}/{suffix}](style:\"red bold\")",
+                "[{value}{value}/{suffix}](style:c-e)",
+                "[x](copy:'{value}/{suffix}',show:'[{value}](style:blue)')",
                 "{value}[{suffix}](style:italic){value}");
         for (final String raw : templates) {
             final Context context = new Context();

@@ -48,7 +48,7 @@ class SegmentResetTest extends TextTestBase {
 
     @Test
     void aColorCodeKeepsTheShadowOfTheSegment() {
-        final Component rendered = Text.of("$#ff0000[A &cB](shadow:#00ff00)").render();
+        final Component rendered = Text.of("$#ff0000[A &cB](style:$#00ff00)").render();
         assertEquals(GREEN_SHADOW, styleOf(rendered, "A ").shadowColor());
         assertEquals(GREEN_SHADOW, styleOf(rendered, "B").shadowColor());
         assertEquals(RED_SHADOW, styleOf(Text.of("$#ff0000[A](style:bold) B").render(), "A").shadowColor());
@@ -57,8 +57,8 @@ class SegmentResetTest extends TextTestBase {
     @Test
     void resetKeepsTheColorOfTheSegment() {
         // The color action takes the color of &c, so &r changes nothing and the text stays whole.
-        assertEquals(TextColor.color(0x00FF00), styleOf(Text.of("&c[A &rB](color:#00ff00)").render(), "A B").color());
-        final Component rendered = Text.of("&c[&lA &rB](color:#00ff00)").render();
+        assertEquals(TextColor.color(0x00FF00), styleOf(Text.of("&c[A &rB](style:#00ff00)").render(), "A B").color());
+        final Component rendered = Text.of("&c[&lA &rB](style:#00ff00)").render();
         assertEquals(TextColor.color(0x00FF00), styleOf(rendered, "B").color());
         assertTrue(styleOf(rendered, "B").decoration(TextDecoration.BOLD) != TextDecoration.State.TRUE);
     }

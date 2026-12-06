@@ -80,9 +80,9 @@ class BoundTextTest {
         Object[] inputs = {null, "", "Ж😀é", "42", 42L, Component.text(42), Long.MIN_VALUE,
                 Long.MAX_VALUE, rich, Component.empty(), "{value}"};
         List<String> templates = List.of("{value}", "{value}/{suffix}/{value}",
-                "[{value}/{suffix}](color:red,style:bold)",
-                "[{value}{value}/{suffix}](color:c-e)",
-                "[x](copy:'{value}/{suffix}',show:'[{value}](color:blue)')",
+                "[{value}/{suffix}](style:\"red bold\")",
+                "[{value}{value}/{suffix}](style:c-e)",
+                "[x](copy:'{value}/{suffix}',show:'[{value}](style:blue)')",
                 "{value}[{suffix}](style:italic){value}");
         for (String raw : templates) for (boolean cached : new boolean[]{false, true}) {
             Context c = new Context();
@@ -148,7 +148,7 @@ class BoundTextTest {
         Text<Object> text = Text.of("{present}/{missing}", key -> key.equals("present")
                 ? (context, out) -> { assertNull(context); out.text("yes"); } : null);
         assertEquals(Component.text("yes/{missing}"), text.bind(null).render());
-        for (Text<Void> literal : List.of(Text.EMPTY, Text.of("static"), Text.of("[x](color:red)"),
+        for (Text<Void> literal : List.of(Text.EMPTY, Text.of("static"), Text.of("[x](style:red)"),
                 Text.of("{literal}"), Text.cacheableOf("{literal}"))) {
             BoundText<Void> binding = literal.bind(null);
             Component result = binding.render();
@@ -230,7 +230,7 @@ class BoundTextTest {
     @Test
     void rendererFailureDoesNotLeaveAPartiallyValidCache() throws Exception {
         Context c = new Context();
-        Text<Context> text = compile("[{value}](color:#ff0000-#0000ff)", false);
+        Text<Context> text = compile("[{value}](style:#ff0000-#0000ff)", false);
         c.value = "Steve";
         BoundText<Context> binding = text.bind(c);
         Component good = binding.render();

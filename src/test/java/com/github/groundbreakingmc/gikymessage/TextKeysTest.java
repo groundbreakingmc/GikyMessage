@@ -36,7 +36,7 @@ class TextKeysTest extends TextTestBase {
     @Test
     void orderMatchesBindingAndKeysWithoutHandlerRemain() {
         final List<String> requested = new ArrayList<>();
-        final Text<TestValues> text = Text.cacheableOf("{first} [{second}](color:{third}) {first}", key -> {
+        final Text<TestValues> text = Text.cacheableOf("{first} [{second}](style:{third}) {first}", key -> {
             requested.add(key);
             return key.equals("second") ? null : (context, value) -> value.text(key);
         });

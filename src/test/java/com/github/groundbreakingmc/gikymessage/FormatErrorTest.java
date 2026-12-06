@@ -51,7 +51,7 @@ class FormatErrorTest extends TextTestBase {
     @Test
     void invalidFixedValuesAreErrors() {
         assertEquals("Invalid page: two", failure("[x](page:two)"));
-        assertEquals("Invalid color value: rainbow", failure("[x](color:rainbow)"));
+        assertEquals("Invalid style value: rainbow", failure("[x](style:rainbow)"));
         assertEquals("Invalid force-style value: gold huge", failure("[x](force-style:gold huge)"));
     }
 
@@ -64,11 +64,11 @@ class FormatErrorTest extends TextTestBase {
     @Test
     void branchesMatchTheirConditions() {
         assertTrue(failure("[A|B|C](if:{x})").contains("has 3"));
-        assertTrue(failure("[A|B](if:{x}, if:{y}, if:{z})").contains("has 2"));
+        assertTrue(failure("[a](if:{x})[A|B](else-if:{y})").contains("no branches"));
     }
 
     @Test
     void invalidValuesFromPlaceholdersLeaveTheLookAsItIs() {
-        assertEquals(Text.of("x").render(), bound("[x](color:{c})").render((key, out) -> out.text("rainbow")));
+        assertEquals(Text.of("x").render(), bound("[x](style:{c})").render((key, out) -> out.text("rainbow")));
     }
 }

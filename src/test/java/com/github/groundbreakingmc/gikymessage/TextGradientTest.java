@@ -83,12 +83,12 @@ class TextGradientTest extends TextTestBase {
 
     @Test
     void colorTakesAGradient() {
-        assertEquals(List.of(RED, PURPLE, BLUE), colors(Text.of("[ABC](color:#ff0000-#0000ff)").render()));
-        assertEquals(List.of("A", "B", "C"), texts(Text.of("[ABC](color:#ff0000-#0000ff)").render()));
+        assertEquals(List.of(RED, PURPLE, BLUE), colors(Text.of("[ABC](style:#ff0000-#0000ff)").render()));
+        assertEquals(List.of("A", "B", "C"), texts(Text.of("[ABC](style:#ff0000-#0000ff)").render()));
         for (final String value : new String[]{"c-e", "&c-&e", "#ff5555-#ffff55", "&#ff5555-&#ffff55", "red-yellow"}) {
-            assertEquals(List.of(0xFF5555, 0xFFFF55), values(Text.of("[AB](color:" + value + ")").render()), value);
+            assertEquals(List.of(0xFF5555, 0xFFFF55), values(Text.of("[AB](style:" + value + ")").render()), value);
         }
-        assertEquals(List.of(0xFF5555, 0xFFAA00, 0x5555FF), values(Text.of("[ABC](color:red-gold-blue)").render()));
+        assertEquals(List.of(0xFF5555, 0xFFAA00, 0x5555FF), values(Text.of("[ABC](style:red-gold-blue)").render()));
     }
 
     @Test
@@ -130,24 +130,24 @@ class TextGradientTest extends TextTestBase {
 
     @Test
     void aGradientFromAPlaceholderMatchesAFixedOne() {
-        assertEquals(Text.of("[ABC](color:#ff0000-#0000ff)").render(),
-                render("[ABC](color:{format})", "#ff0000-#0000ff"));
-        assertEquals(Text.of("[ABC](force-color:c-e)").render(), render("[ABC](force-color:{format})", "c-e"));
+        assertEquals(Text.of("[ABC](style:#ff0000-#0000ff)").render(),
+                render("[ABC](style:{format})", "#ff0000-#0000ff"));
+        assertEquals(Text.of("[ABC](force-style:c-e)").render(), render("[ABC](force-style:{format})", "c-e"));
         // A single color from the same placeholder stays a color of the whole segment.
-        assertEquals(Component.text("ABC", NamedTextColor.RED), render("[ABC](color:{format})", "red"));
+        assertEquals(Component.text("ABC", NamedTextColor.RED), render("[ABC](style:{format})", "red"));
     }
 
     @Test
     void aPlainGradientKeepsTheColorsInsideAndGoesOnAfterThem() {
         assertEquals(List.of(RED, NamedTextColor.YELLOW, BLUE),
-                colors(Text.of("[A[B](color:yellow)C](color:#ff0000-#0000ff)").render()));
+                colors(Text.of("[A[B](style:yellow)C](style:#ff0000-#0000ff)").render()));
         assertEquals(List.of(RED, NamedTextColor.YELLOW),
-                colors(Text.of("[A&eB](color:#ff0000-#0000ff)").render()));
+                colors(Text.of("[A&eB](style:#ff0000-#0000ff)").render()));
 
         final Component mention = Component.text("A")
                 .append(Component.text("B", NamedTextColor.YELLOW).clickEvent(ClickEvent.runCommand("/msg B")))
                 .append(Component.text("C"));
-        final Component rendered = render("[{message}](color:#ff0000-#0000ff)", mention);
+        final Component rendered = render("[{message}](style:#ff0000-#0000ff)", mention);
         assertEquals(List.of("A", "B", "C"), texts(rendered));
         assertEquals(List.of(RED, NamedTextColor.YELLOW, BLUE), colors(rendered));
     }
@@ -157,37 +157,37 @@ class TextGradientTest extends TextTestBase {
         final Component mention = Component.text("A")
                 .append(Component.text("B", NamedTextColor.YELLOW).clickEvent(ClickEvent.runCommand("/msg B")))
                 .append(Component.text("C"));
-        final Component rendered = render("[{message}](force-color:#ff0000-#0000ff)", mention);
+        final Component rendered = render("[{message}](force-style:#ff0000-#0000ff)", mention);
         assertEquals(List.of(RED, PURPLE, BLUE), colors(rendered));
         assertEquals(ClickEvent.runCommand("/msg B"), find(rendered, "B").clickEvent());
-        assertEquals(List.of(RED, PURPLE, BLUE), colors(Text.of("[A&eBC](force-color:#ff0000-#0000ff)").render()));
+        assertEquals(List.of(RED, PURPLE, BLUE), colors(Text.of("[A&eBC](force-style:#ff0000-#0000ff)").render()));
     }
 
     @Test
     void shadowTakesAGradient() {
         assertEquals(List.of(BLACK_SHADOW, NAVY_SHADOW, BLUE_SHADOW),
-                shadows(Text.of("[ABC](shadow:#000000-#0000ff)").render()));
-        for (final String value : new String[]{"$#000000-$#0000ff", "$#000000-#0000ff", "000000-$0000ff", "#000000:ff-0000ff"}) {
-            assertEquals(Text.of("[ABC](shadow:#000000-#0000ff)").render(),
-                    Text.of("[ABC](shadow:" + value + ")").render(), value);
+                shadows(Text.of("[ABC](style:$#000000-#0000ff)").render()));
+        for (final String value : new String[]{"$#000000-$#0000ff", "$000000-$0000ff", "$#000000:ff-0000ff"}) {
+            assertEquals(Text.of("[ABC](style:$#000000-#0000ff)").render(),
+                    Text.of("[ABC](style:" + value + ")").render(), value);
         }
         // Alpha is spread like the color.
         assertEquals(List.of(ShadowColor.shadowColor(0x80000000), ShadowColor.shadowColor(0x601A1A1A),
                         ShadowColor.shadowColor(0x40333333)),
-                shadows(Text.of("[ABC](shadow:#000000:80-#333333:40)").render()));
-        assertEquals(Text.of("[ABC](shadow:#000000-#0000ff)").render(),
-                render("[ABC](shadow:{format})", "#000000-#0000ff"));
+                shadows(Text.of("[ABC](style:$#000000:80-#333333:40)").render()));
+        assertEquals(Text.of("[ABC](style:$#000000-#0000ff)").render(),
+                render("[ABC](style:{format})", "$#000000-#0000ff"));
     }
 
     @Test
     void aPlainShadowGradientKeepsTheShadowsInside() {
         final ShadowColor red = ShadowColor.shadowColor(0xFFFF0000);
         // BC keeps its shadow and is not split; the gradient still counts it.
-        final Component plain = Text.of("[A$#ff0000BC](shadow:#000000-#0000ff)").render();
+        final Component plain = Text.of("[A$#ff0000BC](style:$#000000-#0000ff)").render();
         assertEquals(List.of("A", "BC"), texts(plain));
         assertEquals(List.of(BLACK_SHADOW, red), shadows(plain));
         assertEquals(List.of(BLACK_SHADOW, NAVY_SHADOW, BLUE_SHADOW),
-                shadows(Text.of("[A$#ff0000BC](force-shadow:#000000-#0000ff)").render()));
+                shadows(Text.of("[A$#ff0000BC](force-style:$#000000-#0000ff)").render()));
     }
 
     @Test
@@ -205,7 +205,7 @@ class TextGradientTest extends TextTestBase {
     void invalidGradientsInAStyleMakeItInvalid() {
         for (final String value : new String[]{"c-", "-c", "c--e", "c-bold", "bold-italic", "c-&l", "$#000000-",
                 "$#000000-red", "#f00-#00f"}) {
-            assertNull(Look.parse(Look.STYLE, value, 0f), value);
+            assertNull(Look.parse(value, 0f), value);
             assertEquals(Component.text("Text"), render("[Text](style:{format})", value).compact(), value);
         }
     }
@@ -217,38 +217,35 @@ class TextGradientTest extends TextTestBase {
     }
 
     @Test
-    void colorAndShadowWinOverTheGradientsOfStyle() {
-        assertEquals(Component.text("AB", NamedTextColor.GREEN).decorate(TextDecoration.BOLD),
-                Text.of("[AB](style:\"c-e bold\", color:green)").render().compact());
-        assertEquals(Text.of("[AB](shadow:#0000ff)").render(),
-                Text.of("[AB](style:\"$#000000-#333333\", shadow:#0000ff)").render());
-        assertEquals(List.of(RED, BLUE),
-                colors(Text.of("[AB](style:green, color:#ff0000-#0000ff)").render()));
+    void theLastShadowOfAStyleWins() {
+        assertEquals(Text.of("[AB](style:$#0000ff)").render(),
+                Text.of("[AB](style:\"$#000000-#333333 $#0000ff\")").render());
+        assertEquals(Text.of("[AB](style:$#000000-#333333)").render(),
+                Text.of("[AB](style:\"$#0000ff $#000000-#333333\")").render());
     }
 
     @Test
     void forcedWinsOverPlain() {
-        assertEquals(Component.text("AB", NamedTextColor.GREEN), Text.of("[AB](color:c-e, force-color:green)").render().compact());
-        assertEquals(List.of(RED, BLUE), colors(Text.of("[AB](color:green, force-color:#ff0000-#0000ff)").render()));
-        assertEquals(List.of(RED, BLUE), colors(Text.of("[AB](force-style:green, force-color:#ff0000-#0000ff)").render()));
+        assertEquals(Component.text("AB", NamedTextColor.GREEN), Text.of("[AB](style:c-e, force-style:green)").render().compact());
+        assertEquals(List.of(RED, BLUE), colors(Text.of("[AB](style:green, force-style:#ff0000-#0000ff)").render()));
     }
 
     @Test
     void anInvalidOrEmptyValueKeepsTheLookOfTheTextBefore() {
         for (final String value : new String[]{"", "red-", "red-nope", "#ff0000-#00f", "-"}) {
             assertEquals(Component.text("Text", NamedTextColor.GREEN),
-                    render("&a[Text](color:{format})", value).compact(), value);
+                    render("&a[Text](style:{format})", value).compact(), value);
         }
-        for (final String value : new String[]{"", "#000000-", "#000000-red", "none-#000000"}) {
-            assertEquals(Component.text("Text"), render("[Text](shadow:{format})", value).compact(), value);
+        for (final String value : new String[]{"$#000000-", "$#000000-red", "$none-#000000"}) {
+            assertEquals(Component.text("Text"), render("[Text](style:{format})", value).compact(), value);
         }
     }
 
     @Test
     void phaseShiftsColorAndShadowGradients() {
-        assertEquals(List.of(BLUE, PURPLE, RED), colors(Text.of("[ABC](color:#ff0000-#0000ff, phase:0.5)").render()));
+        assertEquals(List.of(BLUE, PURPLE, RED), colors(Text.of("[ABC](style:#ff0000-#0000ff, phase:0.5)").render()));
         assertEquals(List.of(BLUE_SHADOW, NAVY_SHADOW, BLACK_SHADOW),
-                shadows(Text.of("[ABC](shadow:#000000-#0000ff, phase:0.5)").render()));
+                shadows(Text.of("[ABC](style:$#000000-#0000ff, phase:0.5)").render()));
         final Component styled = render("[ABC](style:{format}, phase:0.5)", "#ff0000-#0000ff $#000000-#0000ff");
         assertEquals(List.of(BLUE, PURPLE, RED), colors(styled));
         assertEquals(List.of(BLUE_SHADOW, NAVY_SHADOW, BLACK_SHADOW), shadows(styled));
@@ -257,23 +254,23 @@ class TextGradientTest extends TextTestBase {
     @Test
     void contentThatIsNotTextTakesTheFirstColor() {
         assertEquals(Component.translatable("myserver.ab", "AB").color(RED),
-                Text.of("[AB](color:#ff0000-#0000ff, lang:myserver.ab)").render());
+                Text.of("[AB](style:#ff0000-#0000ff, lang:myserver.ab)").render());
         assertEquals(Component.translatable("myserver.ab", "AB").shadowColor(BLACK_SHADOW),
-                Text.of("[AB](shadow:#000000-#0000ff, lang:myserver.ab)").render());
+                Text.of("[AB](style:$#000000-#0000ff, lang:myserver.ab)").render());
         assertEquals(Component.translatable("item.minecraft.diamond").color(RED),
-                render("[{item}](color:#ff0000-#0000ff)", Component.translatable("item.minecraft.diamond")).compact());
+                render("[{item}](style:#ff0000-#0000ff)", Component.translatable("item.minecraft.diamond")).compact());
     }
 
     @Test
     void theCacheOfPlaceholderValuesKeepsEveryValueApart() {
-        final Text<TestValues> text = cached("[{name}](color:{format})");
+        final Text<TestValues> text = cached("[{name}](style:{format})");
         final String[] values = {"#ff0000-#0000ff", "#00ff00-#0000ff", "red", "nope", "#ff0000-#0000ff", "c-e"};
         for (int round = 0; round < 2; round++) {
             for (final String value : values) {
                 for (final String name : new String[]{"AB", "ABCD"}) {
                     final Component rendered = text.render((key, out) -> out.text(key.equals("name") ? name : value));
                     // An invalid value from a placeholder leaves the text as it is.
-                    final String expected = value.equals("nope") ? name : "[" + name + "](color:" + value + ")";
+                    final String expected = value.equals("nope") ? name : "[" + name + "](style:" + value + ")";
                     assertEquals(Text.of(expected).render().compact(), rendered.compact(), value + " " + name);
                 }
             }
@@ -282,8 +279,8 @@ class TextGradientTest extends TextTestBase {
 
     @Test
     void aShadowFromAPlaceholderInsideAnotherSegmentIsNotFrozen() {
-        final Text<TestValues> text = bound("[[x](shadow:{format})](run:/a)");
-        assertEquals(BLACK_SHADOW, text.render((key, out) -> out.text("#000000")).compact().shadowColor());
-        assertEquals(BLUE_SHADOW, text.render((key, out) -> out.text("#0000ff")).compact().shadowColor());
+        final Text<TestValues> text = bound("[[x](style:{format})](run:/a)");
+        assertEquals(BLACK_SHADOW, text.render((key, out) -> out.text("$#000000")).compact().shadowColor());
+        assertEquals(BLUE_SHADOW, text.render((key, out) -> out.text("$#0000ff")).compact().shadowColor());
     }
 }

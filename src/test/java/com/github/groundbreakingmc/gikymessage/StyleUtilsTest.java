@@ -27,10 +27,10 @@ class StyleUtilsTest {
 
     @Test
     void colorValuesHaveNoShortForm() {
-        assertEquals(0xFF5555, StyleUtils.parseColor("#ff5555").value());
-        assertEquals(0xFF5555, StyleUtils.parseColor("&#FF5555").value());
+        assertEquals(0xFF5555, Look.parse("#ff5555", 0f).style.color().value());
+        assertEquals(0xFF5555, Look.parse("&#FF5555", 0f).style.color().value());
         for (final String invalid : new String[]{"#f55", "&#f55", "#ff55", "#ff555", "#ff55555"}) {
-            assertNull(StyleUtils.parseColor(invalid), invalid);
+            assertNull(Look.parse(invalid, 0f), invalid);
         }
     }
 }

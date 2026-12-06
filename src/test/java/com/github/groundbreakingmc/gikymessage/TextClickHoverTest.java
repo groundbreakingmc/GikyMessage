@@ -253,10 +253,10 @@ class TextClickHoverTest extends TextTestBase {
         }
 
         @Test
-        @DisplayName("A doubled backslash before n is still a line break inside quotes")
+        @DisplayName("A doubled backslash inside quotes is one backslash, as without quotes")
         void doubledBackslashInsideQuotes() {
             assertRenders(
-                    Component.text("X").hoverEvent(HoverEvent.showText(Component.text("a, b\nc"))),
+                    Component.text("X").hoverEvent(HoverEvent.showText(Component.text("a, b\\nc"))),
                     "[X](show:\"a, b\\\\nc\")"
             );
         }
@@ -274,8 +274,8 @@ class TextClickHoverTest extends TextTestBase {
         @DisplayName("Other backslashes stay in a quoted command, as they do without quotes")
         void otherBackslashesStayInQuotedCommand() {
             assertRenders(
-                    Component.text("X").clickEvent(ClickEvent.runCommand("/say a\\nb, c")),
-                    "[X](run:\"/say a\\nb, c\")"
+                    Component.text("X").clickEvent(ClickEvent.runCommand("/say a\\qb, c")),
+                    "[X](run:\"/say a\\qb, c\")"
             );
         }
 

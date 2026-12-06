@@ -47,7 +47,7 @@ class ValueListTest extends TextTestBase {
 
     @Test
     void listsWorkInBranchesAndBesideOtherConditions() {
-        final String ranks = "[Staff|VIP|Player](if:{group}==owner|admin, if:{group}==vip|mvp)";
+        final String ranks = "[Staff](if:{group}==owner|admin)[VIP](else-if:{group}==vip|mvp)[Player](else)";
         assertEquals("Staff", shown(ranks, "admin"));
         assertEquals("VIP", shown(ranks, "mvp"));
         assertEquals("Player", shown(ranks, "default"));

@@ -33,50 +33,50 @@ class GradientPhaseTest extends TextTestBase {
 
     @Test
     void zeroPhaseIsThePlainGradientAndWholeCyclesChangeNothing() {
-        final Component plain = Text.of("[Hello](color:#ff0000-#00ff00-#0000ff)").render();
-        assertEquals(plain, Text.of("[Hello](color:#ff0000-#00ff00-#0000ff, phase:0)").render());
-        assertEquals(plain, Text.of("[Hello](color:#ff0000-#00ff00-#0000ff, phase:1)").render());
-        assertEquals(plain, Text.of("[Hello](color:#ff0000-#00ff00-#0000ff, phase:-2)").render());
+        final Component plain = Text.of("[Hello](style:#ff0000-#00ff00-#0000ff)").render();
+        assertEquals(plain, Text.of("[Hello](style:#ff0000-#00ff00-#0000ff, phase:0)").render());
+        assertEquals(plain, Text.of("[Hello](style:#ff0000-#00ff00-#0000ff, phase:1)").render());
+        assertEquals(plain, Text.of("[Hello](style:#ff0000-#00ff00-#0000ff, phase:-2)").render());
     }
 
     @Test
     void phaseMovesTheColorsAlongTheLoop() {
-        assertEquals(List.of(RED, PURPLE, BLUE), colors(Text.of("[ABC](color:#ff0000-#0000ff)").render()));
+        assertEquals(List.of(RED, PURPLE, BLUE), colors(Text.of("[ABC](style:#ff0000-#0000ff)").render()));
         // Half of the loop red -> blue -> red: the text now runs from blue back to red.
-        assertEquals(List.of(BLUE, PURPLE, RED), colors(Text.of("[ABC](color:#ff0000-#0000ff, phase:0.5)").render()));
-        assertEquals(List.of(PURPLE, BLUE, PURPLE), colors(Text.of("[ABC](color:#ff0000-#0000ff, phase:0.25)").render()));
+        assertEquals(List.of(BLUE, PURPLE, RED), colors(Text.of("[ABC](style:#ff0000-#0000ff, phase:0.5)").render()));
+        assertEquals(List.of(PURPLE, BLUE, PURPLE), colors(Text.of("[ABC](style:#ff0000-#0000ff, phase:0.25)").render()));
     }
 
     @Test
     void negativePhasesMoveTheOtherWay() {
-        assertEquals(colors(Text.of("[ABCDE](color:#ff0000-#00ff00-#0000ff, phase:0.75)").render()),
-                colors(Text.of("[ABCDE](color:#ff0000-#00ff00-#0000ff, phase:-0.25)").render()));
-        assertEquals(colors(Text.of("[ABCDE](color:#ff0000-#00ff00-#0000ff, phase:0.4)").render()),
-                colors(Text.of("[ABCDE](color:#ff0000-#00ff00-#0000ff, phase:\"1.4\")").render()));
+        assertEquals(colors(Text.of("[ABCDE](style:#ff0000-#00ff00-#0000ff, phase:0.75)").render()),
+                colors(Text.of("[ABCDE](style:#ff0000-#00ff00-#0000ff, phase:-0.25)").render()));
+        assertEquals(colors(Text.of("[ABCDE](style:#ff0000-#00ff00-#0000ff, phase:0.4)").render()),
+                colors(Text.of("[ABCDE](style:#ff0000-#00ff00-#0000ff, phase:\"1.4\")").render()));
     }
 
     @Test
     void placeholderContentUsesThePhase() {
-        final Component rendered = bound("[{name}](color:#ff0000-#0000ff, phase:0.5)")
+        final Component rendered = bound("[{name}](style:#ff0000-#0000ff, phase:0.5)")
                 .render((key, value) -> value.text("ABC"));
         assertEquals(List.of(BLUE, PURPLE, RED), colors(rendered));
     }
 
     @Test
     void invalidPhaseIsAnErrorAndAPhaseWithoutGradientDoesNothing() {
-        assertThrows(TextFormatException.class, () -> Text.of("[ABC](color:#ff0000-#0000ff, phase:half)"));
-        assertThrows(TextFormatException.class, () -> Text.of("[ABC](color:#ff0000-#0000ff, phase:1e5)"));
+        assertThrows(TextFormatException.class, () -> Text.of("[ABC](style:#ff0000-#0000ff, phase:half)"));
+        assertThrows(TextFormatException.class, () -> Text.of("[ABC](style:#ff0000-#0000ff, phase:1e5)"));
         assertEquals(Text.of("ABC").render(), Text.of("[ABC](phase:0.5)").render());
     }
 
     @Test
     void colorStopsHaveNoShortForm() {
-        assertThrows(TextFormatException.class, () -> Text.of("[ABC](color:#f00-#00f)"));
+        assertThrows(TextFormatException.class, () -> Text.of("[ABC](style:#f00-#00f)"));
     }
 
     @Test
     void aPhaseIsGivenOnce() {
         assertThrows(TextFormatException.class,
-                () -> Text.of("[ABC](color:#ff0000-#0000ff, phase:0.1, phase:0.5)"));
+                () -> Text.of("[ABC](style:#ff0000-#0000ff, phase:0.1, phase:0.5)"));
     }
 }

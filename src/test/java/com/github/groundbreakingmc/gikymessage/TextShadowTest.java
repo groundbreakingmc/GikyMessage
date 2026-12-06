@@ -152,31 +152,31 @@ class TextShadowTest extends TextTestBase {
 
     @Test
     void shadowTakesTheFormsOfText() {
-        for (final String shadow : new String[]{"$#112233:80", "$112233:80", "#112233:80", "112233:80"}) {
-            assertEquals(shadowed("Text", 0x80112233), Text.of("[Text](shadow:" + shadow + ")").render().compact(), shadow);
+        for (final String shadow : new String[]{"$#112233:80", "$112233:80"}) {
+            assertEquals(shadowed("Text", 0x80112233), Text.of("[Text](style:" + shadow + ")").render().compact(), shadow);
         }
-        assertEquals(shadowed("Text", 0xFF112233), Text.of("[Text](shadow:#112233)").render().compact());
-        assertEquals(ShadowColor.none(), Text.of("[Text](shadow:none)").render().compact().style().shadowColor());
+        assertEquals(shadowed("Text", 0xFF112233), Text.of("[Text](style:$#112233)").render().compact());
+        assertEquals(ShadowColor.none(), Text.of("[Text](style:$#000000:00)").render().compact().style().shadowColor());
     }
 
     @Test
     void shadowFromAPlaceholder() {
-        assertEquals(shadowed("Text", 0x40000000), bound("[Text](shadow:{format})")
-                .render((key, value) -> value.text("#000000:40")).compact());
-        for (final String broken : new String[]{"", "red", "#00000", "#000000:8", "#000000x", "$$000000"}) {
-            assertEquals(Component.text("Text"), bound("[Text](shadow:{format})")
+        assertEquals(shadowed("Text", 0x40000000), bound("[Text](style:{format})")
+                .render((key, value) -> value.text("$#000000:40")).compact());
+        for (final String broken : new String[]{"", "$#00000", "$#000000:8", "$#000000x", "$$000000"}) {
+            assertEquals(Component.text("Text"), bound("[Text](style:{format})")
                     .render((key, value) -> value.text(broken)).compact(), broken);
         }
     }
 
     @Test
-    void shadowOverridesTheShadowOfAStyle() {
+    void theLastShadowOfAStyleWins() {
         assertEquals(Component.text("Text", Style.style()
                         .color(NamedTextColor.GOLD)
                         .shadowColor(ShadowColor.shadowColor(0xFF0000FF))
                         .build()),
-                Text.of("[Text](style:\"gold $#ff0000\",shadow:#0000ff)").render().compact());
-        assertEquals(shadowed("Text", 0xFF0000FF), Text.of("[$#ff0000Text](force-shadow:#0000ff)").render().compact());
+                Text.of("[Text](style:\"gold $#ff0000 $#0000ff\")").render().compact());
+        assertEquals(shadowed("Text", 0xFF0000FF), Text.of("[$#ff0000Text](force-style:$#0000ff)").render().compact());
     }
 
     private static void assertEveryTextShadowed(Component component, ShadowColor inherited, ShadowColor expected) {

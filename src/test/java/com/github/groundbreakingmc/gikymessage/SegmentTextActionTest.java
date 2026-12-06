@@ -71,12 +71,12 @@ class SegmentTextActionTest extends TextTestBase {
     }
 
     @Test
-    void ifAloneInABranchChecksThePlaceholdersOfThatBranch() {
+    void ifAloneChecksThePlaceholdersOfItsBranchOrSegment() {
         final Text<TestValues> clan = bound("[&6{clan}|&7no clan](if)");
         assertEquals("Knights", plain(clan.render(values(Map.of("clan", "Knights")))));
         assertEquals("no clan", plain(clan.render(values(Map.of()))));
 
-        final Text<TestValues> first = bound("[{a}|{b}|none](if, if)");
+        final Text<TestValues> first = bound("[{a}](if)[{b}](else-if)[none](else)");
         assertEquals("1", plain(first.render(values(Map.of("a", "1", "b", "2")))));
         assertEquals("2", plain(first.render(values(Map.of("b", "2")))));
         assertEquals("none", plain(first.render(values(Map.of()))));

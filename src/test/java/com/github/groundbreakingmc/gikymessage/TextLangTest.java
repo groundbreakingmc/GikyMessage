@@ -91,7 +91,7 @@ class TextLangTest extends TextTestBase {
     @Test
     void colorAndStyleActionsApplyToTheTranslation() {
         assertEquals(Component.translatable("myserver.vip", "VIP").color(NamedTextColor.RED),
-                Text.of("[VIP](lang:myserver.vip, color:red)").render());
+                Text.of("[VIP](lang:myserver.vip, style:red)").render());
         assertEquals(Component.translatable("myserver.vip", "VIP").color(NamedTextColor.RED)
                         .decorate(net.kyori.adventure.text.format.TextDecoration.BOLD),
                 Text.of("[VIP](lang:myserver.vip, style:\"red bold\")").render());

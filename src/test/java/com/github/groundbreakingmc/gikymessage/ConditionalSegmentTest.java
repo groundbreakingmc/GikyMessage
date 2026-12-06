@@ -193,7 +193,7 @@ class ConditionalSegmentTest extends TextTestBase {
 
     @Test
     void numbersChooseBranches() {
-        final Text<TestValues> rank = bound("[&6Gold|&7Silver|&cBronze](if:{points}>=1000, if:{points}>=100)");
+        final Text<TestValues> rank = bound("[&6Gold](if:{points}>=1000)[&7Silver](else-if:{points}>=100)[&cBronze](else)");
         assertEquals("Gold", plain(rank.render(values("points", 1500L))));
         assertEquals("Silver", plain(rank.render(values("points", 100L))));
         assertEquals("Bronze", plain(rank.render(values("points", 99L))));
@@ -253,20 +253,20 @@ class ConditionalSegmentTest extends TextTestBase {
 
     @Test
     void eachConditionDecidesAboutItsBranchInOrder() {
-        final Text<TestValues> text = bound("[A|B|C](if:{x}==1, if:{x}==2)");
+        final Text<TestValues> text = bound("[A](if:{x}==1)[B](else-if:{x}==2)[C](else)");
         assertEquals("A", plain(text.render(values("x", "1"))));
         assertEquals("B", plain(text.render(values("x", "2"))));
         assertEquals("C", plain(text.render(values("x", "3"))));
 
-        // Without a branch left for "otherwise", nothing is shown.
-        assertEquals("", plain(bound("[A|B](if:{x}, if:{y})").render(values("x", "", "y", ""))));
-        // A branch after the fallback has no condition to decide about it.
+        // Without else, nothing is shown when no condition holds.
+        assertEquals("", plain(bound("[A](if:{x})[B](else-if:{y})").render(values("x", "", "y", ""))));
+        // A segment with | has two branches; more cases need a chain.
         assertThrows(TextFormatException.class, () -> Text.of("[A|B|C](if:{x})"));
     }
 
     @Test
     void aPipeIsTextOutsideConditionalGroupsAndWhenEscaped() {
-        assertEquals("a|b", plain(Text.of("[a|b](color:red)").render()));
+        assertEquals("a|b", plain(Text.of("[a|b](style:red)").render()));
         assertEquals("[a|b] c", plain(Text.of("[a|b] c").render()));
         assertEquals("a|b", plain(bound("[a\\|b|c](if:{x})").render(values("x", "1"))));
         assertEquals("c", plain(bound("[a\\|b|c](if:{x})").render(values("x", ""))));
@@ -292,10 +292,10 @@ class ConditionalSegmentTest extends TextTestBase {
         assertEquals("", plain(Text.of("[A](if:a==b)").render()));
         assertEquals("A", plain(Text.of("[A](if:a==a)").render()));
 
-        final Text<TestValues> mixed = bound("[A|B|C](if:\" \", if:{x})");
+        final Text<TestValues> mixed = bound("[A](if:\" \")[B](else-if:{x})[C](else)");
         assertEquals("B", plain(mixed.render(values("x", "1"))));
         assertEquals("C", plain(mixed.render(values("x", ""))));
-        assertEquals("A", plain(bound("[A|B|C](if:yes, if:{x})").render(values("x", "1"))));
+        assertEquals("A", plain(bound("[A](if:yes)[B](else-if:{x})[C](else)").render(values("x", "1"))));
     }
 
     @Test

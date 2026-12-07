@@ -75,8 +75,6 @@ final class Compiler {
     /** The signs a backslash stands for in an action value: those of text and of the list. */
     private static final String VALUE_ESCAPES = "[]{}\\|&#$" + LIST_ESCAPES;
 
-    /** What a segment hidden while compiling is replaced with; it renders nothing. */
-    private static final Token EMPTY_SEGMENT = new Token.Constant(Component.empty());
     /** Children of a branch, whose content is one compiled token. */
     private static final Token[] NO_CHILDREN = {};
 
@@ -1221,27 +1219,10 @@ final class Compiler {
         return written;
     }
 
-    /**
-     * The first branch whose condition holds, otherwise the fallback, or nothing without one. A
-     * condition without placeholders is decided here: a branch it rules out is dropped and one
-     * it confirms becomes the fallback in place of the branches after it.
-     */
+    // The first branch whose condition holds, otherwise the fallback, or nothing without one.
     private static Token choose(List<Token.Condition> conditions, List<Token> branches, Token fallback) {
-        final List<Token.Condition> kept = new ArrayList<>(conditions.size());
-        final List<Token> shown = new ArrayList<>(branches.size());
-        for (int index = 0; index < conditions.size(); index++) {
-            final Token.Condition condition = conditions.get(index);
-            if (condition.isStatic()) {
-                if (!condition.holds(null, null)) continue;
-                fallback = branches.get(index);
-                break;
-            }
-            kept.add(condition);
-            shown.add(branches.get(index));
-        }
-        if (kept.isEmpty()) return fallback != null ? fallback : EMPTY_SEGMENT;
-        if (kept.size() == 1 && fallback == null) return new Token.Conditional(shown.get(0), kept.get(0));
-        return new Token.Choice(kept.toArray(new Token.Condition[0]), shown.toArray(new Token[0]), fallback);
+        if (conditions.size() == 1 && fallback == null) return new Token.Conditional(branches.get(0), conditions.get(0));
+        return new Token.Choice(conditions.toArray(new Token.Condition[0]), branches.toArray(new Token[0]), fallback);
     }
 
     /**
@@ -1309,7 +1290,7 @@ final class Compiler {
         }
         Token.Condition result = null;
         for (final int index : indices) {
-            result = Token.Condition.both(result, new Token.Presence(Token.NO_PARTS, new int[]{index}, false));
+            result = Token.Condition.both(result, new Token.Presence(new int[]{index}, false));
         }
         return result;
     }
@@ -1465,7 +1446,17 @@ final class Compiler {
                 throw new TextFormatException("Conditions are joined with ||, not |: " + value.strip(), at + pipe);
             }
             final DynamicValue parts = parts(value, dynamic, placeholders);
-            return new Token.Presence(parts.staticParts, parts.placeholderIndices, negated);
+            if (parts.placeholderIndices.length == 0) {
+                throw new TextFormatException("A condition without placeholders never changes: " + value.strip(),
+                        at + leadingSpaces(value));
+            }
+            for (final String part : parts.staticParts) {
+                if (part != null && !part.isBlank()) {
+                    throw new TextFormatException("A condition with text besides its placeholders always holds: "
+                            + value.strip(), at + leadingSpaces(value));
+                }
+            }
+            return new Token.Presence(parts.placeholderIndices, negated);
         }
         final int index = found >>> 3;
         final byte operator = (byte) (found & 7);
@@ -1491,11 +1482,19 @@ final class Compiler {
                         at + index);
             }
             final DynamicValue right = parts(option, dynamic, placeholders);
+            if (left.placeholderIndices.length == 0 && right.placeholderIndices.length == 0) {
+                throw new TextFormatException("A comparison without placeholders never changes: " + value.strip(),
+                        at + leadingSpaces(value));
+            }
             final Token.Condition next = new Token.Comparison(left.staticParts, left.placeholderIndices,
                     right.staticParts, right.placeholderIndices, operator, negated);
             result = result == null ? next : any ? Token.Condition.either(result, next) : Token.Condition.both(result, next);
         }
         return result;
+    }
+
+    private static int leadingSpaces(String value) {
+        return value.length() - value.stripLeading().length();
     }
 
     // The values of a right side, split at every | outside placeholders; \| is a | of a value.

@@ -565,9 +565,6 @@ interface Token {
 
         boolean holds(Object[] placeholders, long[] numbers);
 
-        // Whether the outcome is known while compiling, because no placeholder takes part.
-        boolean isStatic();
-
         // Both conditions must hold; either may be null for none.
         static Condition both(Condition first, Condition second) {
             if (first == null) return second;
@@ -581,29 +578,17 @@ interface Token {
         }
     }
 
-    // Holds while the value has text, or while it has none when negated. Blank text counts as
-    // none, and so does a component that holds only formatting.
-    record Presence(String[] staticParts, int[] placeholderIndices, boolean negated) implements Condition {
+    // Holds while any of its placeholders has text, or while none has when negated. Blank text
+    // counts as none, and so does a component that holds only formatting.
+    record Presence(int[] placeholderIndices, boolean negated) implements Condition {
 
         @Override
         public boolean holds(Object[] placeholders, long[] numbers) {
-            boolean present = hasText(this.staticParts);
+            boolean present = false;
             for (int index = 0; !present && index < this.placeholderIndices.length; index++) {
                 present = valueHasText(placeholders[this.placeholderIndices[index]]);
             }
             return present != this.negated;
-        }
-
-        @Override
-        public boolean isStatic() {
-            return this.placeholderIndices.length == 0;
-        }
-
-        static boolean hasText(String[] parts) {
-            for (final String part : parts) {
-                if (part != null && !part.isBlank()) return true;
-            }
-            return false;
         }
 
         // A number always has digits.
@@ -740,10 +725,6 @@ interface Token {
             return index == text.length();
         }
 
-        @Override
-        public boolean isStatic() {
-            return this.leftPlaceholders.length == 0 && this.rightPlaceholders.length == 0;
-        }
     }
 
     record Both(Condition first, Condition second) implements Condition {
@@ -753,10 +734,6 @@ interface Token {
             return this.first.holds(placeholders, numbers) && this.second.holds(placeholders, numbers);
         }
 
-        @Override
-        public boolean isStatic() {
-            return this.first.isStatic() && this.second.isStatic();
-        }
     }
 
     record Either(Condition first, Condition second) implements Condition {
@@ -766,10 +743,6 @@ interface Token {
             return this.first.holds(placeholders, numbers) || this.second.holds(placeholders, numbers);
         }
 
-        @Override
-        public boolean isStatic() {
-            return this.first.isStatic() && this.second.isStatic();
-        }
     }
 
     // Rewrites the text of every text node of its content, step by step: case, small capitals,

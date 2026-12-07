@@ -93,12 +93,14 @@ class ConditionalSegmentTest extends TextTestBase {
     }
 
     @Test
-    void staticConditionsAreDecidedWhileCompiling() {
-        assertEquals("x", plain(Text.of("[x](if:yes)").render()));
+    void aConditionThatNeverChangesIsAnError() {
+        // Mostly braces forgotten around a placeholder: the segment would always or never show.
+        for (final String template : new String[]{"[x](if:vip)", "[x](unless:yes)", "[x](if:\" \")",
+                "[x](if:a==b)", "[x](if:3<10)", "[x](if:{group}==vip || admin)", "[A|B](if:yes)",
+                "[A](if:yes)[B](else)", "[A](if:{x})[B](else-if:yes)", "[x](if:Clan {clan})"}) {
+            assertThrows(TextFormatException.class, () -> Text.of(template), template);
+        }
         assertThrows(TextFormatException.class, () -> Text.of("[x](if:\"\")"));
-        assertEquals("", plain(Text.of("[x](unless:yes)").render()));
-        assertEquals("x", plain(Text.of("[x](unless:\" \")").render()));
-        assertTrue(Text.of("[x](if:yes) [y](unless:yes)").keys().isEmpty());
     }
 
     @Test
@@ -139,9 +141,6 @@ class ConditionalSegmentTest extends TextTestBase {
         assertEquals("x", plain(bound("[x](if:{a}=={b})").render(values("a", 5L, "b", "5"))));
         assertEquals("x", plain(bound("[x](if:{a}=={b})").render(values("a", Component.text("A"), "b", "A"))));
 
-        // Without placeholders a comparison is decided while compiling.
-        assertEquals("", plain(Text.of("[x](if:a==b)").render()));
-        assertEquals("x", plain(Text.of("[x](if:a!=b)").render()));
     }
 
     @Test
@@ -187,8 +186,6 @@ class ConditionalSegmentTest extends TextTestBase {
         assertEquals("", plain(bound("[x](if:{a}<5)").render(values("a", ""))));
         // unless negates the result, so it shows the segment for text that is no number.
         assertEquals("x", plain(bound("[x](unless:{a}<5)").render(values("a", "many"))));
-        assertEquals("x", plain(Text.of("[x](if:3<10)").render()));
-        assertTrue(Text.of("[x](if:3<10) [y](if:2>=3)").keys().isEmpty());
     }
 
     @Test
@@ -228,11 +225,7 @@ class ConditionalSegmentTest extends TextTestBase {
     }
 
     @Test
-    void operatorsInsidePlaceholdersAndStaticPartsAreDecidedWhileCompiling() {
-        assertEquals("x", plain(Text.of("[x](if:yes && yes)").render()));
-        assertEquals("", plain(Text.of("[x](if:\"yes && \")").render()));
-        assertEquals("x", plain(Text.of("[x](if:\" || yes\")").render()));
-        assertTrue(Text.of("[x](if:yes || no)").keys().isEmpty());
+    void operatorsInsidePlaceholdersAreNotRead() {
         assertEquals("[a|b]", plain(bound("[{a||b}](if:{a||b})").render(values("a||b", "[a|b]"))));
     }
 
@@ -286,16 +279,11 @@ class ConditionalSegmentTest extends TextTestBase {
     }
 
     @Test
-    void staticConditionsDecideAboutBranchesWhileCompiling() {
-        assertEquals("A", plain(Text.of("[A|B](if:yes)").render()));
-        assertEquals("B", plain(Text.of("[A|B](if:\" \")").render()));
-        assertEquals("", plain(Text.of("[A](if:a==b)").render()));
-        assertEquals("A", plain(Text.of("[A](if:a==a)").render()));
-
-        final Text<TestValues> mixed = bound("[A](if:\" \")[B](else-if:{x})[C](else)");
-        assertEquals("B", plain(mixed.render(values("x", "1"))));
-        assertEquals("C", plain(mixed.render(values("x", ""))));
-        assertEquals("A", plain(bound("[A](if:yes)[B](else-if:{x})[C](else)").render(values("x", "1"))));
+    void aComparisonWithAPlaceholderOnOneSideChanges() {
+        final Text<TestValues> text = bound("[A](if:{x}==1)[B](else-if:2=={x})[C](else)");
+        assertEquals("A", plain(text.render(values("x", "1"))));
+        assertEquals("B", plain(text.render(values("x", "2"))));
+        assertEquals("C", plain(text.render(values("x", "3"))));
     }
 
     @Test

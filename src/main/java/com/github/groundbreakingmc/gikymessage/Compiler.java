@@ -72,8 +72,11 @@ final class Compiler {
 
     /** The signs an action list reads, which a backslash makes part of a value. */
     private static final String LIST_ESCAPES = ",()\"'";
-    /** The signs a backslash stands for in an action value: those of text and of the list. */
-    private static final String VALUE_ESCAPES = "[]{}\\|&#$" + LIST_ESCAPES;
+    /**
+     * The signs a backslash stands for in an action value: those of text, of the list and of
+     * conditions.
+     */
+    private static final String VALUE_ESCAPES = "[]{}\\|&#$=!<>" + LIST_ESCAPES;
 
     /** Children of a branch, whose content is one compiled token. */
     private static final Token[] NO_CHILDREN = {};
@@ -204,8 +207,8 @@ final class Compiler {
                         pos += 2;
                         continue;
                     }
-                    // The signs that start a code, shown as they are.
-                    case '&', '#', '$' -> {
+                    // The signs that start a code, and the parentheses of an action list.
+                    case '&', '#', '$', '(', ')' -> {
                         textBuf.append(src[pos + 1]);
                         pos += 2;
                         continue;
@@ -1310,7 +1313,7 @@ final class Compiler {
                 final char escaped = index + 1 < end ? src[index + 1] : 0;
                 switch (escaped) {
                     case 'n' -> text.append('\n');
-                    case '[', ']', '}', '|', '&', '#', '$' -> text.append(escaped);
+                    case '[', ']', '}', '|', '&', '#', '$', '(', ')' -> text.append(escaped);
                     case '{', '\\' -> text.append('\\').append(escaped);
                     default -> {
                         // A backslash the text shows.

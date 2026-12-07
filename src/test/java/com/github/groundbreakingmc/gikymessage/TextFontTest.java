@@ -75,7 +75,7 @@ class TextFontTest extends TextTestBase {
     void invalidFontKeyIsReportedWithItsCause() {
         final TextFormatException failure = assertThrows(TextFormatException.class,
                 () -> Text.of("[A](font:\"Not A Key\")"));
-        assertEquals("Invalid font key: Not A Key", failure.getMessage());
+        assertEquals("Invalid font key: Not A Key", failure.reason());
         assertNotNull(failure.getCause());
     }
 

@@ -402,7 +402,7 @@ final class FormatWriter {
     }
 
     private static TextFormatException unsupported(String what) {
-        return new TextFormatException(what + " has no format string to show it", null);
+        return new TextFormatException(what + " has no format string to show it", -1);
     }
 
     /**

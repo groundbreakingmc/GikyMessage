@@ -54,6 +54,8 @@ final class Compiler {
     /** The actions that show something in place of the text, a bit per action code. */
     private static final int CONTENT_ACTIONS =
             1 << ACTION_HEAD | 1 << ACTION_FLAT_HEAD | 1 << ACTION_SPRITE | 1 << ACTION_LANG;
+    /** The actions that make a segment a link of a chain, a bit per action code. */
+    private static final int CHAIN_ACTIONS = 1 << ACTION_IF | 1 << ACTION_ELSE_IF | 1 << ACTION_ELSE;
     /**
      * The actions that may go without a value, a bit per action code: they take the text of
      * their segment, if and else-if take its placeholders, and else takes nothing.
@@ -82,6 +84,15 @@ final class Compiler {
     }
 
     static <C> Text<C> compile(String raw, boolean cacheable, ResolverFactory<C> factory) {
+        try {
+            return compileText(raw, cacheable, factory);
+        } catch (TextFormatException mistake) {
+            throw mistake.in(raw);
+        }
+    }
+
+    // Compiles a template, or the text of a hover inside one, whose mistakes the template reports.
+    private static <C> Text<C> compileText(String raw, boolean cacheable, ResolverFactory<C> factory) {
         if (raw == null || raw.isEmpty()) {
             // Empty text has no handlers and never reads a context.
             @SuppressWarnings("unchecked") final Text<C> empty = (Text<C>) Text.EMPTY;
@@ -310,7 +321,7 @@ final class Compiler {
                 final int digits = src[pos + 1] == '#' ? pos + 2 : pos + 1;
                 final int shadowColor = StyleUtils.parseHex(src, digits);
                 if (shadowColor != -1) {
-                    if (!Platform.SHADOW_COLORS) throw unsupported("Shadow colors", "4.18");
+                    if (!Platform.SHADOW_COLORS) throw unsupported("Shadow colors", "4.18", pos);
                     // Opaque unless an alpha follows the color: $#ff5555:80.
                     final int alpha = StyleUtils.parseAlpha(src, digits + 6);
                     final ShadowColor nextShadow = StyleUtils.shadowColorOf((alpha == -1 ? 0xFF : alpha) << 24 | shadowColor);
@@ -509,7 +520,7 @@ final class Compiler {
 
             // A | inside a group may separate branches; whether it does is known once the
             // group's actions are read, so it is only noted here and kept as text.
-            if (c == '|' && depth > 0) stack[depth - 1].pipe = true;
+            if (c == '|' && depth > 0 && stack[depth - 1].pipe == -1) stack[depth - 1].pipe = pos;
 
             textBuf.append(c);
             pos++;
@@ -609,7 +620,7 @@ final class Compiler {
             TakenLook taken,
             int contentStart,
             int contentEnd,
-            boolean pipe,
+            int pipe,
             boolean blankSpaces
     ) {
         final StringBuilder scratch = SCRATCH_BUFFER.get();
@@ -641,11 +652,11 @@ final class Compiler {
             ShadowColor inheritedShadow,
             // What the segment's style action takes from the codes before it.
             TakenLook taken,
-            // Where the content of the segment is in the source, and whether it holds a | of its
-            // own; such content is split into branches when the segment has conditions.
+            // Where the content of the segment is in the source, and where its first | of its own
+            // is, or -1; such content is split into branches when the segment has conditions.
             int contentStart,
             int contentEnd,
-            boolean pipe,
+            int pipe,
             // Whether this builds one branch of a choice, which decides about it instead.
             boolean branch,
             // Whether nothing around the segment draws on spaces.
@@ -691,6 +702,13 @@ final class Compiler {
 
         // Every action given so far, a bit per action code. Each is given once.
         int given = 0;
+        // Where each given action is in the source, at the index of its action code: its name,
+        // and its value, or its name again for an action without one.
+        final int[] keyAt = new int[ACTION_NAMES.length];
+        final int[] valueAt = new int[ACTION_NAMES.length];
+        // The raw value of show, for the places of mistakes in its text.
+        String showValue = null;
+        byte clickAction = ACTION_UNKNOWN;
 
         int position = actionStart;
 
@@ -718,25 +736,38 @@ final class Compiler {
             final byte action = actionType(source, keyOffset, keyEnd - keyOffset);
             if (action == ACTION_UNKNOWN) {
                 throw new TextFormatException("Unknown action: " + new String(source, keyOffset, keyEnd - keyOffset),
-                        null);
+                        keyOffset);
             }
             final String name = ACTION_NAMES[action];
 
             final boolean valueless = position >= actionEnd || source[position] == ',';
             if (valueless && (TEXT_ACTIONS & 1 << action) == 0) {
-                throw new TextFormatException("The " + name + " action needs a value, as in " + name + ":…", null);
+                throw new TextFormatException("The " + name + " action needs a value, as in " + name + ":…", keyOffset);
             }
 
             if (action == ACTION_ELSE && !valueless) {
-                throw new TextFormatException("The else action takes no value; write else-if:… for a condition", null);
+                throw new TextFormatException("The else action takes no value; write else-if:… for a condition",
+                        keyOffset);
             }
 
             final boolean condition = action == ACTION_IF || action == ACTION_UNLESS || action == ACTION_ELSE_IF;
             if ((given & 1 << action) != 0) {
                 throw new TextFormatException("The " + name + " action is given twice"
-                        + (condition ? "; join the conditions with && or ||" : ""), null);
+                        + (condition ? "; join the conditions with && or ||" : ""), keyOffset);
+            }
+            // A segment does one thing on a click, shows one kind of content and is one link of
+            // a chain.
+            requireOne(given, action, CLICK_ACTIONS, "has one click action", keyOffset);
+            requireOne(given, action, CONTENT_ACTIONS, "shows one of head, flat-head, sprite and lang", keyOffset);
+            requireOne(given, action, CHAIN_ACTIONS, "is one link of a chain", keyOffset);
+            if (action == ACTION_ELSE && (given & 1 << ACTION_UNLESS) != 0
+                    || action == ACTION_UNLESS && (given & 1 << ACTION_ELSE) != 0) {
+                throw new TextFormatException("The else action takes no condition; write else-if:… with it",
+                        keyOffset);
             }
             given |= 1 << action;
+            keyAt[action] = keyOffset;
+            valueAt[action] = keyOffset;
 
             // if alone shows the segment while every placeholder in it has text; with branches,
             // the placeholders of the first one.
@@ -755,7 +786,7 @@ final class Compiler {
                 dynamic = hasPlaceholder(value);
                 if (value.isEmpty()) {
                     throw new TextFormatException("The " + name + " action takes the text of its segment, "
-                            + "and this one has none", null);
+                            + "and this one has none", keyOffset);
                 }
             } else {
                 position++;
@@ -763,6 +794,9 @@ final class Compiler {
                 while (position < actionEnd && source[position] == ' ') {
                     position++;
                 }
+                // A quoted value starts after its quote.
+                valueAt[action] = position < actionEnd && (source[position] == '"' || source[position] == '\'')
+                        ? position + 1 : position;
 
                 final boolean detectDynamic = switch (action) {
                     case ACTION_RUN,
@@ -811,7 +845,8 @@ final class Compiler {
                     }
 
                     if (position < actionEnd && source[position] != ',') {
-                        throw new TextFormatException("Text after the closing quote of the " + name + " action", null);
+                        throw new TextFormatException("Text after the closing quote of the " + name + " action",
+                                position);
                     }
                 } else {
                     quoted = false;
@@ -846,13 +881,15 @@ final class Compiler {
                 }
 
                 if (quoted ? scratch.isEmpty() : valueStart == valueEnd) {
-                    throw new TextFormatException("The " + name + " action has an empty value", null);
+                    throw new TextFormatException("The " + name + " action has an empty value", keyOffset);
                 }
 
                 if (action == ACTION_PAGE) {
                     final CharSequence page = quoted ? scratch : CharBuffer.wrap(source, valueStart, valueEnd - valueStart);
                     pageValue = parseIntOrMinusOne(page);
-                    if (pageValue == -1) throw new TextFormatException("Invalid page: " + page, null);
+                    if (pageValue == -1) {
+                        throw new TextFormatException("Invalid page: " + page, valueAt[ACTION_PAGE]);
+                    }
                     continue;
                 }
 
@@ -871,11 +908,13 @@ final class Compiler {
                         case ACTION_URL -> Token.EventContent.URL;
                         default -> Token.EventContent.COPY;
                     };
+                    clickAction = action;
                     selectedClickValue = resolved;
                     selectedClickDynamic = dynamic;
                 }
 
                 case ACTION_SHOW -> {
+                    showValue = value;
                     showText = listUnescape(value);
                     showDynamic = dynamic;
                 }
@@ -925,25 +964,18 @@ final class Compiler {
             if (dynamic) placeholders.internAll(action == ACTION_SHOW ? showText : value);
         }
 
-        // A segment does one thing on a click and shows one kind of content.
-        requireOne(given, CLICK_ACTIONS, "has one click action");
-        requireOne(given, CONTENT_ACTIONS, "shows one of head, flat-head, sprite and lang");
-        requireOne(given, 1 << ACTION_IF | 1 << ACTION_ELSE_IF | 1 << ACTION_ELSE, "is one link of a chain");
-        if ((given & 1 << ACTION_ELSE) != 0 && (given & 1 << ACTION_UNLESS) != 0) {
-            throw new TextFormatException("The else action takes no condition; write else-if:… with it", null);
-        }
         // A | splits the text of a segment with a condition into two branches.
         final boolean conditional = (given & (1 << ACTION_IF | 1 << ACTION_UNLESS | 1 << ACTION_ELSE_IF)) != 0;
-        if (pipe && !branch && (given & 1 << ACTION_ELSE_IF) != 0) {
+        if (pipe != -1 && !branch && (given & 1 << ACTION_ELSE_IF) != 0) {
             throw new TextFormatException("A segment with else-if has no branches of its own; write \\| for a | "
-                    + "that is text", null);
+                    + "that is text", pipe);
         }
         if (atlasValue != null && selectedContentType != ACTION_SPRITE) {
             throw new TextFormatException("The atlas action names the atlas of a sprite, and this segment has none",
-                    null);
+                    keyAt[ACTION_ATLAS]);
         }
 
-        final Key font = fontValue == null ? null : parseKey("font", fontValue);
+        final Key font = fontValue == null ? null : parseKey("font", fontValue, valueAt[ACTION_FONT]);
 
         final byte clickType = selectedClickType;
         final String clickValue = selectedClickValue;
@@ -951,11 +983,12 @@ final class Compiler {
 
         final ClickEvent<?> staticClick = clickType != -1 && clickDynamic
                 ? null
-                : buildStaticClick(clickType, clickValue, pageValue);
+                : buildStaticClick(clickType, clickValue, pageValue,
+                valueAt[clickType != -1 ? clickAction : ACTION_PAGE]);
 
         final HoverEvent<?> staticHover =
                 showText != null && !showDynamic
-                        ? buildStaticHover(showText)
+                        ? HoverEvent.showText(compileHover(showText, showValue, valueAt[ACTION_SHOW]).render())
                         : null;
 
         // The codes before the segment are on the pieces of its text, as SegmentStart tells.
@@ -984,11 +1017,12 @@ final class Compiler {
 
         final boolean head = selectedContentType == ACTION_HEAD || selectedContentType == ACTION_FLAT_HEAD;
         if ((head || selectedContentType == ACTION_SPRITE) && !Platform.OBJECT_COMPONENTS) {
-            throw unsupported("Head and sprite objects", "4.25");
+            throw unsupported("Head and sprite objects", "4.25", keyAt[selectedContentType]);
         }
 
         // Transforms rewrite the segment's text before a translation or a gradient uses it.
-        final Transforms transforms = transformValue == null ? null : Transforms.parse(transformValue);
+        final Transforms transforms = transformValue == null ? null
+                : Transforms.parse(transformValue, valueAt[ACTION_TRANSFORM]);
 
         if (head) {
             // flat-head leaves out the hat layer of the skin.
@@ -1007,17 +1041,18 @@ final class Compiler {
                     contentToken = Token.Obj.head(selectedContentValue, hat, contentStyle);
                 } catch (IllegalArgumentException rejected) {
                     // Like an invalid sprite key, a fixed value that names no head is a template error.
-                    throw new TextFormatException("Invalid head: " + selectedContentValue, rejected);
+                    throw new TextFormatException("Invalid head: " + selectedContentValue,
+                            valueAt[selectedContentType], rejected);
                 }
             }
         } else if (selectedContentType == ACTION_SPRITE) {
             contentToken = Token.Obj.sprite(
-                    atlasValue == null ? null : parseKey("atlas", atlasValue),
-                    parseKey("sprite", selectedContentValue),
+                    atlasValue == null ? null : parseKey("atlas", atlasValue, valueAt[ACTION_ATLAS]),
+                    parseKey("sprite", selectedContentValue, valueAt[ACTION_SPRITE]),
                     contentStyle
             );
         } else if (selectedContentType == ACTION_LANG) {
-            if (!Platform.TRANSLATION_FALLBACKS) throw unsupported("Translations", "4.13");
+            if (!Platform.TRANSLATION_FALLBACKS) throw unsupported("Translations", "4.13", keyAt[ACTION_LANG]);
             final Token text = transform(wrapContent(innerText, children, childCount, contentStyle), transforms);
             if (selectedContentDynamic) {
                 final DynamicValue key = parseDynamicValue(selectedContentValue, placeholders);
@@ -1038,17 +1073,17 @@ final class Compiler {
         // everything. phase shifts every gradient of the segment. A gradient sees the looks
         // applied before it; the codes, force-style after style and the segments around it
         // decide whether spaces stay blank.
-        final float phase = parsePhase(phaseValue);
+        final float phase = parsePhase(phaseValue, valueAt[ACTION_PHASE]);
         final boolean blankAround = blankSpaces
                 && !StyleUtils.drawsOnSpaces(decorations) && !StyleUtils.drawsOnSpaces(inheritedDecorations);
         contentToken = withLook(contentToken, styleValue, styleDynamic, false, phase, placeholders,
-                blankAround && !drawsOnSpaces(forceStyleValue, forceStyleDynamic));
+                blankAround && !drawsOnSpaces(forceStyleValue, forceStyleDynamic), valueAt[ACTION_STYLE]);
         if (!filledCodes.isEmpty()) {
             contentToken = Token.LookContent.create(contentToken, new Look(null, filledCodes, null, null), false,
                     isDynamic(contentToken), false);
         }
         contentToken = withLook(contentToken, forceStyleValue, forceStyleDynamic, true, phase, placeholders,
-                blankAround);
+                blankAround, valueAt[ACTION_FORCE_STYLE]);
 
         final Token segment;
         if (!clickDynamic && !showDynamic && !insertionDynamic) {
@@ -1061,7 +1096,7 @@ final class Compiler {
                     clickDynamic ? clickType : Token.EventContent.NONE,
                     clickDynamic ? click.staticParts : Token.NO_PARTS,
                     clickDynamic ? click.placeholderIndices : Token.NO_PH,
-                    showDynamic ? compileToken(showText, placeholders) : null,
+                    showDynamic ? compileHover(showText, showValue, valueAt[ACTION_SHOW], placeholders) : null,
                     insertionDynamic ? insertion.staticParts : null,
                     insertionDynamic ? insertion.placeholderIndices : null
             );
@@ -1071,24 +1106,29 @@ final class Compiler {
         if (branch) return segment;
 
         // Conditions decide about the finished segment, so they apply last.
-        final Token.Condition unless = condition(unlessValue, unlessDynamic, true, placeholders);
-        if (pipe && conditional) {
+        final byte ifAction = (given & 1 << ACTION_ELSE_IF) != 0 ? ACTION_ELSE_IF : ACTION_IF;
+        final Token.Condition ifCondition = condition(ifValue, ifDynamic, false, placeholders, valueAt[ifAction]);
+        final Token.Condition unless = condition(unlessValue, unlessDynamic, true, placeholders,
+                valueAt[ACTION_UNLESS]);
+        if (pipe != -1 && conditional) {
             // The text of the branches is under the segment's looks and font.
             final boolean blankContent = blankSpaces && fontValue == null
                     && !drawsOnSpaces(styleValue, styleDynamic) && !drawsOnSpaces(forceStyleValue, forceStyleDynamic);
             return choice(decorations, color, shadow, source, actionStart, actionEnd,
                     placeholders, inheritedDecorations, inheritedColor, inheritedShadow, taken,
-                    contentStart, contentEnd, ifPlaceholders, blankSpaces, blankContent,
-                    Token.Condition.both(condition(ifValue, ifDynamic, false, placeholders), unless), scratch);
+                    contentStart, contentEnd, ifPlaceholders ? keyAt[ACTION_IF] : -1, blankSpaces, blankContent,
+                    Token.Condition.both(ifCondition, unless), scratch);
         }
         final Token.Condition condition = Token.Condition.both(ifPlaceholders
-                ? placeholdersPresent((given & 1 << ACTION_ELSE_IF) != 0 ? "else-if" : "if",
-                plainText(source, contentStart, contentEnd), placeholders)
-                : condition(ifValue, ifDynamic, false, placeholders), unless);
+                ? placeholdersPresent(ACTION_NAMES[ifAction], plainText(source, contentStart, contentEnd),
+                placeholders, keyAt[ifAction])
+                : ifCondition, unless);
         // A segment of a chain waits for the segments after it, which joinChains joins it with.
-        if ((given & 1 << ACTION_ELSE_IF) != 0) return new Link(Link.ELSE_IF, segment, condition);
-        if ((given & 1 << ACTION_ELSE) != 0) return new Link(Link.ELSE, segment, null);
-        return condition == null ? segment : new Link(Link.IF, segment, condition);
+        if ((given & 1 << ACTION_ELSE_IF) != 0) {
+            return new Link(Link.ELSE_IF, segment, condition, keyAt[ACTION_ELSE_IF]);
+        }
+        if ((given & 1 << ACTION_ELSE) != 0) return new Link(Link.ELSE, segment, null, keyAt[ACTION_ELSE]);
+        return condition == null ? segment : new Link(Link.IF, segment, condition, contentStart - 1);
     }
 
     /**
@@ -1097,8 +1137,8 @@ final class Compiler {
      * first one is shown while the condition holds, the second one otherwise. Both start in the
      * segment's style, as the text of a segment without branches does.
      *
-     * @param firstPlaceholders whether the condition also needs every placeholder of the first
-     *                          branch to have text, for if without a value
+     * @param firstPlaceholders where if without a value is, which also needs every placeholder of
+     *                          the first branch to have text, or -1
      * @param blankSpaces       whether nothing around the segment draws on spaces
      * @param blankContent      whether nothing around the text of the branches draws on spaces
      * @param condition         the rest of the condition, or null
@@ -1106,7 +1146,7 @@ final class Compiler {
     private static Token choice(short decorations, TextColor color, ShadowColor shadow, char[] source,
                                 int actionStart, int actionEnd, PlaceholderTable placeholders,
                                 short inheritedDecorations, TextColor inheritedColor, ShadowColor inheritedShadow,
-                                TakenLook taken, int contentStart, int contentEnd, boolean firstPlaceholders,
+                                TakenLook taken, int contentStart, int contentEnd, int firstPlaceholders,
                                 boolean blankSpaces, boolean blankContent, Token.Condition condition,
                                 StringBuilder scratch) {
         final SegmentStart start = SegmentStart.of(decorations, color, shadow,
@@ -1114,26 +1154,32 @@ final class Compiler {
         // The start and the end of each branch in the source, one after another.
         final int[] bounds = splitBranches(source, contentStart, contentEnd);
         if (bounds.length != 4) {
+            // The second | is where the third branch starts.
             throw new TextFormatException("A segment with a condition and | shows one of two branches, as in "
                     + "[Yes|No](if:…), and this one has " + bounds.length / 2 + "; join more with else-if and "
-                    + "else, and write \\| for a | that is text", null);
+                    + "else, and write \\| for a | that is text", bounds[3]);
         }
         final Token[] built = new Token[2];
         for (int index = 0; index < 2; index++) {
             final int branchStart = bounds[index * 2];
             final int branchEnd = bounds[index * 2 + 1];
-            built[index] = buildBracketToken0(
-                    compileToken(new String(source, branchStart, branchEnd - branchStart), placeholders,
-                            start.decorations, start.color, start.shadow,
-                            start.inheritedDecorations, start.inheritedColor, start.inheritedShadow,
-                            blankContent),
+            final Token text;
+            try {
+                text = compileToken(new String(source, branchStart, branchEnd - branchStart), placeholders,
+                        start.decorations, start.color, start.shadow,
+                        start.inheritedDecorations, start.inheritedColor, start.inheritedShadow,
+                        blankContent);
+            } catch (TextFormatException mistake) {
+                throw mistake.movedBy(branchStart);
+            }
+            built[index] = buildBracketToken0(text,
                     decorations, color, shadow, NO_CHILDREN, 0, source, actionStart, actionEnd,
                     placeholders, inheritedDecorations, inheritedColor, inheritedShadow, taken,
-                    branchStart, branchEnd, false, true, blankSpaces, scratch);
+                    branchStart, branchEnd, -1, true, blankSpaces, scratch);
         }
-        final Token.Condition first = firstPlaceholders
+        final Token.Condition first = firstPlaceholders != -1
                 ? Token.Condition.both(placeholdersPresent("if", plainText(source, bounds[0], bounds[1]),
-                placeholders), condition)
+                placeholders, firstPlaceholders), condition)
                 : condition;
         return choose(List.of(first), List.of(built[0]), built[1]);
     }
@@ -1154,7 +1200,7 @@ final class Compiler {
             if (first.kind != Link.IF) {
                 throw new TextFormatException("The " + (first.kind == Link.ELSE ? "else" : "else-if")
                         + " action goes right after a segment with if, unless or else-if, with no text between "
-                        + "them and no else before it", null);
+                        + "them and no else before it", first.at);
             }
             final List<Token.Condition> conditions = new ArrayList<>(2);
             final List<Token> branches = new ArrayList<>(2);
@@ -1206,8 +1252,9 @@ final class Compiler {
      * @param kind      {@link #IF}, {@link #ELSE_IF} or {@link #ELSE}
      * @param segment   the segment without its condition
      * @param condition the condition, or null for else
+     * @param at        where else-if or else is in the source, for a chain without a start
      */
-    private record Link(byte kind, Token segment, Token.Condition condition) implements Token {
+    private record Link(byte kind, Token segment, Token.Condition condition, int at) implements Token {
 
         static final byte IF = 0;
         static final byte ELSE_IF = 1;
@@ -1253,11 +1300,12 @@ final class Compiler {
     }
 
     // Holds while every placeholder in the text has text; the text must have one.
-    private static Token.Condition placeholdersPresent(String action, String text, PlaceholderTable placeholders) {
+    private static Token.Condition placeholdersPresent(String action, String text, PlaceholderTable placeholders,
+                                                       int at) {
         final int[] indices = parseDynamicValue(text, placeholders).placeholderIndices;
         if (indices.length == 0) {
             throw new TextFormatException("The " + action + " action without a value checks the placeholders of its "
-                    + "segment, and this one has none: " + text, null);
+                    + "segment, and this one has none: " + text, at);
         }
         Token.Condition result = null;
         for (final int index : indices) {
@@ -1352,19 +1400,26 @@ final class Compiler {
      * Compiles the value of if or unless: alternatives joined by {@code ||}, each made of parts
      * joined by {@code &&}, so && binds tighter. Every part is a comparison or a presence check.
      * Null for no value.
+     *
+     * @param at where the value starts in the source; the value is a copy of it, escapes and all
      */
     private static Token.Condition condition(String value, boolean dynamic, boolean negated,
-                                             PlaceholderTable placeholders) {
+                                             PlaceholderTable placeholders, int at) {
         if (value == null) return null;
         // unless negates the whole value: !(a || b) is !a && !b, and !(a && b) is !a || !b.
         Token.Condition result = null;
+        int alternativeAt = at;
         for (final String alternative : splitLogic(value, '|')) {
             Token.Condition parts = null;
+            int partAt = alternativeAt;
             for (final String part : splitLogic(alternative, '&')) {
-                final Token.Condition next = comparison(part, dynamic, negated, placeholders);
+                final Token.Condition next = comparison(part, dynamic, negated, placeholders, partAt);
                 parts = parts == null ? next : negated ? Token.Condition.either(parts, next) : Token.Condition.both(parts, next);
+                // Past the part and its && or ||.
+                partAt += part.length() + 2;
             }
             result = result == null ? parts : negated ? Token.Condition.both(result, parts) : Token.Condition.either(result, parts);
+            alternativeAt += alternative.length() + 2;
         }
         return result;
     }
@@ -1398,14 +1453,16 @@ final class Compiler {
      * none of them.
      */
     private static Token.Condition comparison(String value, boolean dynamic, boolean negated,
-                                              PlaceholderTable placeholders) {
+                                              PlaceholderTable placeholders, int at) {
         final int found = comparisonOperator(value);
         if (found < 0) {
-            if (outsideBraces(value, '=') >= 0) {
-                throw new TextFormatException("A comparison needs ==, not =: " + value.strip(), null);
+            final int equals = outsideBraces(value, '=');
+            if (equals >= 0) {
+                throw new TextFormatException("A comparison needs ==, not =: " + value.strip(), at + equals);
             }
-            if (outsideBraces(value, '|') >= 0) {
-                throw new TextFormatException("Conditions are joined with ||, not |: " + value.strip(), null);
+            final int pipe = outsideBraces(value, '|');
+            if (pipe >= 0) {
+                throw new TextFormatException("Conditions are joined with ||, not |: " + value.strip(), at + pipe);
             }
             final DynamicValue parts = parts(value, dynamic, placeholders);
             return new Token.Presence(parts.staticParts, parts.placeholderIndices, negated);
@@ -1415,13 +1472,14 @@ final class Compiler {
         // Spaces around a side never count. Without them here, fixed text needs no trimming per
         // render and a side that is one placeholder is read without building its text.
         final String leftText = value.substring(0, index).strip();
-        if (outsideBraces(leftText, '|') >= 0) {
-            throw new TextFormatException("Values joined with | go after == or !=: " + value.strip(), null);
+        final int leftPipe = outsideBraces(value.substring(0, index), '|');
+        if (leftPipe >= 0) {
+            throw new TextFormatException("Values joined with | go after == or !=: " + value.strip(), at + leftPipe);
         }
         final List<String> options = options(value.substring(index + Token.Comparison.OPERATORS[operator].length()));
         if (options.size() > 1 && operator != Token.Comparison.EQUAL && operator != Token.Comparison.NOT_EQUAL) {
             throw new TextFormatException("Values joined with | are compared with == or !=, not "
-                    + Token.Comparison.OPERATORS[operator] + ": " + value.strip(), null);
+                    + Token.Comparison.OPERATORS[operator] + ": " + value.strip(), at + index);
         }
         final DynamicValue left = parts(leftText, dynamic, placeholders);
         // == a|b is a or b and != a|b is neither, so the inverse of unless joins them the other way.
@@ -1429,7 +1487,8 @@ final class Compiler {
         Token.Condition result = null;
         for (final String option : options) {
             if (option.isEmpty()) {
-                throw new TextFormatException("An empty value among the values joined with |: " + value.strip(), null);
+                throw new TextFormatException("An empty value among the values joined with |: " + value.strip(),
+                        at + index);
             }
             final DynamicValue right = parts(option, dynamic, placeholders);
             final Token.Condition next = new Token.Comparison(left.staticParts, left.placeholderIndices,
@@ -1505,19 +1564,19 @@ final class Compiler {
     }
 
     // Any decimal number; a whole cycle of the colors is 1, so only the fraction matters.
-    private static float parsePhase(String value) {
+    private static float parsePhase(String value, int at) {
         if (value == null) return 0f;
         for (int index = 0; index < value.length(); index++) {
             final char character = value.charAt(index);
             if ((character < '0' || character > '9') && character != '.' && character != '-' && character != '+') {
-                throw new TextFormatException("Invalid phase: " + value, null);
+                throw new TextFormatException("Invalid phase: " + value, at);
             }
         }
         final double phase;
         try {
             phase = Double.parseDouble(value);
         } catch (NumberFormatException invalid) {
-            throw new TextFormatException("Invalid phase: " + value, invalid);
+            throw new TextFormatException("Invalid phase: " + value, at, invalid);
         }
         return (float) (phase - Math.floor(phase));
     }
@@ -1525,7 +1584,7 @@ final class Compiler {
     // Steps applied to every text node in order, and a limit on characters, -1 for none.
     private record Transforms(byte[] steps, int limit) {
 
-        private static Transforms parse(String value) {
+        private static Transforms parse(String value, int at) {
             final String[] names = value.trim().split("\\s+");
             final byte[] steps = new byte[names.length];
             int count = 0;
@@ -1534,7 +1593,7 @@ final class Compiler {
                 final String name = raw.toLowerCase(java.util.Locale.ROOT);
                 if (name.startsWith("max:")) {
                     final int parsed = parseIntOrMinusOne(name.substring(4));
-                    if (parsed <= 0) throw new TextFormatException("Invalid transform limit: " + raw, null);
+                    if (parsed <= 0) throw new TextFormatException("Invalid transform limit: " + raw, at);
                     limit = limit == -1 ? parsed : Math.min(limit, parsed);
                     continue;
                 }
@@ -1543,7 +1602,7 @@ final class Compiler {
                     case "lower" -> Token.TransformContent.LOWER;
                     case "smallcaps" -> Token.TransformContent.SMALL_CAPS;
                     case "compact" -> Token.TransformContent.COMPACT;
-                    default -> throw new TextFormatException("Unknown transform step: " + raw, null);
+                    default -> throw new TextFormatException("Unknown transform step: " + raw, at);
                 };
             }
             return new Transforms(Arrays.copyOf(steps, count), limit);
@@ -1718,10 +1777,6 @@ final class Compiler {
                 || token instanceof Token.TransformContent
                 || token instanceof Token.Conditional
                 || token instanceof Token.Choice;
-    }
-
-    private static HoverEvent<?> buildStaticHover(String show) {
-        return HoverEvent.showText(Text.of(show).render());
     }
 
     private static Token buildRootToken(Token[] tokens, int count, boolean canHoistRootStyle) {
@@ -1964,7 +2019,7 @@ final class Compiler {
     // on each render, and an invalid one there leaves the look as it was: the plugin that
     // reports the value checks it.
     private static Token withLook(Token content, String raw, boolean dynamic, boolean force,
-                                  float phase, PlaceholderTable placeholders, boolean blankSpaces) {
+                                  float phase, PlaceholderTable placeholders, boolean blankSpaces, int at) {
         if (raw == null) return content;
         if (dynamic) {
             final DynamicValue value = parseDynamicValue(raw, placeholders);
@@ -1973,10 +2028,10 @@ final class Compiler {
         }
         final Look look = Look.parse(raw, phase);
         if (look == null) {
-            throw new TextFormatException("Invalid " + (force ? "force-" : "") + "style value: " + raw, null);
+            throw new TextFormatException("Invalid " + (force ? "force-" : "") + "style value: " + raw, at);
         }
         // Only a shadow puts a $ into a valid style.
-        if (!Platform.SHADOW_COLORS && raw.indexOf('$') >= 0) throw unsupported("Shadow colors", "4.18");
+        if (!Platform.SHADOW_COLORS && raw.indexOf('$') >= 0) throw unsupported("Shadow colors", "4.18", at);
         if (look.isEmpty()) return content;
         return Token.LookContent.create(content, look, force, isDynamic(content), blankSpaces);
     }
@@ -2012,8 +2067,8 @@ final class Compiler {
                 if (index + 1 < end && src[index + 1] == '(') {
                     final int close = findClosingParen(src, index + 1);
                     if (close == -1 || close >= end) {
-                        throw new TextFormatException("The action list of a segment is not closed: "
-                                + new String(src, opening, Math.min(end, opening + 40) - opening), null);
+                        throw new TextFormatException("The action list of a segment is not closed; write \\[ "
+                                + "for a [ that is text", index + 1);
                     }
                     segments[opening - start] = true;
                     segments[index - start] = true;
@@ -2076,14 +2131,12 @@ final class Compiler {
         return -1;
     }
 
-    // Rejects a segment that gives more than one of the actions in the mask.
-    private static void requireOne(int given, int mask, String rule) {
-        final int found = given & mask;
-        if (Integer.bitCount(found) < 2) return;
-        final int first = Integer.numberOfTrailingZeros(found);
-        final int second = Integer.numberOfTrailingZeros(found & ~(1 << first));
+    // Rejects an action at the given place when the segment already gives another of the
+    // actions in the mask.
+    private static void requireOne(int given, byte action, int mask, String rule, int at) {
+        if ((mask & 1 << action) == 0 || (given & mask) == 0) return;
         throw new TextFormatException("A segment " + rule + ", and this one has both "
-                + ACTION_NAMES[first] + " and " + ACTION_NAMES[second], null);
+                + ACTION_NAMES[Integer.numberOfTrailingZeros(given & mask)] + " and " + ACTION_NAMES[action], at);
     }
 
     private static Token[] pushToken(Token[] arr, int count, Token token) {
@@ -2163,29 +2216,64 @@ final class Compiler {
     private record DynamicValue(String[] staticParts, int[] placeholderIndices) {
     }
 
-    private static Key parseKey(String action, String value) {
+    private static Key parseKey(String action, String value, int at) {
         try {
             return Key.key(value);
         } catch (RuntimeException exception) {
-            throw new TextFormatException("Invalid " + action + " key: " + value, exception);
+            throw new TextFormatException("Invalid " + action + " key: " + value, at, exception);
         }
     }
 
     // Like an invalid sprite key, a static value that Adventure rejects, such as a URL with
     // spaces or page 0, is a template error.
-    private static ClickEvent<?> buildStaticClick(byte type, String value, int page) {
+    private static ClickEvent<?> buildStaticClick(byte type, String value, int page, int at) {
         try {
             if (type != -1) return Token.EventContent.buildClick(type, value);
             return page != -1 ? ClickEvent.changePage(page) : null;
         } catch (IllegalArgumentException rejected) {
-            throw new TextFormatException("Invalid click value: " + (type != -1 ? value : page), rejected);
+            throw new TextFormatException("Invalid click value: " + (type != -1 ? value : page), at, rejected);
         }
     }
 
     // Raised while compiling: rendering such a template would fail to link on this Adventure.
-    private static TextFormatException unsupported(String feature, String adventureVersion) {
+    private static TextFormatException unsupported(String feature, String adventureVersion, int at) {
         return new TextFormatException(feature + " need Adventure " + adventureVersion
-                + " or newer, and the Adventure in use is older", null);
+                + " or newer, and the Adventure in use is older", at);
+    }
+
+    /**
+     * Compiles the text of a hover with the placeholders of its template. A mistake in it is
+     * moved to its place in the template: the value of show starts at, and its text is the value
+     * with the escapes of the action list resolved.
+     */
+    private static Token compileHover(String text, String value, int at, PlaceholderTable placeholders) {
+        try {
+            return compileToken(text, placeholders);
+        } catch (TextFormatException mistake) {
+            throw mistake.movedTo(mistake.index() < 0 ? at : at + valueIndex(value, mistake.index()));
+        }
+    }
+
+    // Compiles the text of a hover without placeholders on its own, as compileHover places mistakes.
+    private static Text<Object> compileHover(String text, String value, int at) {
+        try {
+            return compileText(text, false, null);
+        } catch (TextFormatException mistake) {
+            throw mistake.movedTo(mistake.index() < 0 ? at : at + valueIndex(value, mistake.index()));
+        }
+    }
+
+    // The index in a value of the character at index in the value with the escapes of the
+    // action list resolved, as listUnescape resolves them.
+    private static int valueIndex(String value, int index) {
+        int text = 0;
+        for (int at = 0; at < value.length(); at++) {
+            if (value.charAt(at) == '\\' && at + 1 < value.length() && LIST_ESCAPES.indexOf(value.charAt(at + 1)) >= 0) {
+                at++;
+            }
+            if (text++ == index) return at;
+        }
+        return value.length();
     }
 
     private static void releaseScratch(StringBuilder scratch) {
@@ -2206,9 +2294,10 @@ final class Compiler {
         private ShadowColor inheritedShadow;
         private Token[] children = new Token[8];
         private int childCount;
-        // Where the group's content starts in the source, and whether it holds a | of its own.
+        // Where the group's content starts in the source, and where its first | of its own is, or
+        // -1 for none.
         private int contentStart;
-        private boolean pipe;
+        private int pipe;
         private TakenLook taken;
         // Whether nothing around the group's content draws on spaces: neither the segments
         // around nor this one's style, force-style and font.
@@ -2233,7 +2322,7 @@ final class Compiler {
             this.inheritedShadow = inheritedShadow;
             this.childCount = 0;
             this.contentStart = contentStart;
-            this.pipe = false;
+            this.pipe = -1;
             this.taken = taken;
             this.blankSpaces = blankSpaces;
         }

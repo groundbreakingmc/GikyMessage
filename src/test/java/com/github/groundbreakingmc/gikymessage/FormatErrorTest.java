@@ -1,5 +1,6 @@
 package com.github.groundbreakingmc.gikymessage;
 
+import net.kyori.adventure.text.Component;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -10,8 +11,12 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class FormatErrorTest extends TextTestBase {
 
+    private static TextFormatException mistake(String template) {
+        return assertThrows(TextFormatException.class, () -> Text.of(template), template);
+    }
+
     private static String failure(String template) {
-        return assertThrows(TextFormatException.class, () -> Text.of(template), template).getMessage();
+        return mistake(template).reason();
     }
 
     @Test
@@ -36,7 +41,7 @@ class FormatErrorTest extends TextTestBase {
 
     @Test
     void aSegmentHasOneClickActionAndOneKindOfContent() {
-        assertEquals("A segment has one click action, and this one has both run and url",
+        assertEquals("A segment has one click action, and this one has both url and run",
                 failure("[x](url:https://example.com, run:/spawn)"));
         assertTrue(failure("[x](copy:a, page:2)").contains("copy and page"));
         assertTrue(failure("[x](head:Steve, sprite:block/stone)").contains("head and sprite"));
@@ -65,6 +70,46 @@ class FormatErrorTest extends TextTestBase {
     void branchesMatchTheirConditions() {
         assertTrue(failure("[A|B|C](if:{x})").contains("has 3"));
         assertTrue(failure("[a](if:{x})[A|B](else-if:{y})").contains("no branches"));
+    }
+
+    @Test
+    void theMessageShowsWhereTheMistakeIs() {
+        final TextFormatException mistake = mistake("&7Welcome to [&lSkyCraft](gradient:#55ffff-#5555ff)!");
+        assertEquals(26, mistake.index());
+        assertEquals("Unknown action: gradient\n"
+                + "\t&7Welcome to [&lSkyCraft](gradient:#55ffff-#5555ff)!\n"
+                + "\t" + " ".repeat(26) + "^", mistake.getMessage());
+    }
+
+    @Test
+    void mistakesInBranchesHoversAndConditionsAreFoundInTheTemplate() {
+        // In a quoted hover, after an escape of the action list, which its text no longer has.
+        assertEquals(20, mistake("[x](show:\"a\\, b [y](colr:red)\")").index());
+        // In a branch, and in a condition in the hover of a nested segment.
+        assertEquals(12, mistake("[A{x}|B [y](colr:red)](if:{x})").index());
+        assertEquals(23, mistake("[[x](show:'[{y}](if:{y}=z)')](run:/a)").index());
+        // At the wrong sign of a condition, and at the | that starts a third branch.
+        assertEquals(21, mistake("[x](if:{a} && {group}=vip)").index());
+        assertEquals(4, mistake("[A|B|C](if:{x})").index());
+        // At the second action of a kind that a segment has once.
+        assertEquals(12, mistake("[x](run:/a, url:https://example.com)").index());
+    }
+
+    @Test
+    void aLongTemplateIsShownAroundTheMistake() {
+        final String template = "&a" + "word ".repeat(30) + "[here](rn:/spawn)" + " more".repeat(30);
+        final String[] lines = mistake(template).getMessage().split("\n");
+        assertEquals(3, lines.length);
+        assertTrue(lines[1].startsWith("\t...") && lines[1].endsWith("..."), lines[1]);
+        assertEquals(lines[1].indexOf("rn:"), lines[2].indexOf('^'));
+    }
+
+    @Test
+    void aComponentWithoutAFormatHasNoPlace() {
+        final TextFormatException failure = assertThrows(TextFormatException.class,
+                () -> Text.format(Component.keybind("key.jump")));
+        assertEquals(-1, failure.index());
+        assertEquals(failure.reason(), failure.getMessage());
     }
 
     @Test

@@ -15,8 +15,8 @@ import java.util.regex.Pattern;
  * Keep the instance and supply the current context to {@link #render(Object)}.
  *
  * <p>Keys are case-sensitive and omit braces. Missing or null values use literal
- * {@code {key}} fallbacks; use an empty value for empty text. Replacements are not
- * parsed as templates. Enclosing actions can modify their formatting; following
+ * {@code {key}} fallbacks, which conditions see as text; use an empty value for empty
+ * text. Replacements are not parsed as templates. Enclosing actions can modify their formatting; following
  * static text keeps the template's style. String-valued actions recursively use
  * text-node content from replacements.
  *
@@ -38,16 +38,14 @@ public sealed interface Text<C> permits TextImpl {
     Text<Void> EMPTY = new TextImpl<>(new Token.Plain("", Style.empty()), new String[0], false, null);
 
     /**
-     * Compiles without handlers; placeholders keep their literal fallbacks.
-     * Unclosed groups are closed at end of input, unclosed placeholders stay literal,
-     * and unknown actions are ignored.
+     * Compiles without handlers; placeholders keep their literal fallbacks. Brackets without an
+     * action list, such as {@code [VIP]}, and braces that close no placeholder are text.
      *
      * @param raw the format string, or null for empty text
      * @return the compiled text
-     * @throws TextFormatException      if Adventure rejects a static value, such as a key, a head
-     *                                  name or a click value, or the template uses a feature that
-     *                                  the Adventure in use lacks
-     * @throws IllegalArgumentException if Adventure rejects another action value
+     * @throws TextFormatException if the template has a mistake, such as an unknown action, an
+     *                             invalid fixed value or an action list that is not closed, or
+     *                             uses a feature that the Adventure in use lacks
      * @since 1.0
      */
     static @NotNull Text<Void> of(@Nullable String raw) {
@@ -55,20 +53,19 @@ public sealed interface Text<C> permits TextImpl {
     }
 
     /**
-     * Compiles the template, then binds each unique key once in compiler registration
-     * order. This includes keys in content replaced by an action. Binding obtains
-     * handlers, not values; later registry changes do not replace stored handlers.
+     * Compiles the template, then binds each unique key once, in the order of {@link #keys()}.
+     * This includes keys in content replaced by an action. Binding obtains handlers, not
+     * values; later registry changes do not replace stored handlers.
      *
      * @param raw     the format string, or null for empty text
      * @param factory the factory used only during this call; null handlers mean literal fallback
      * @param <C>     the render context type
      * @return the compiled text with its bound handlers
-     * @throws NullPointerException     if factory is null
-     * @throws TextFormatException      if Adventure rejects a static value, such as a key, a head
-     *                                  name or a click value, or the template uses a feature that
-     *                                  the Adventure in use lacks
-     * @throws IllegalArgumentException if Adventure rejects another action value
-     * @throws RuntimeException         if binding fails; remaining keys are not bound
+     * @throws NullPointerException if factory is null
+     * @throws TextFormatException  if the template has a mistake, such as an unknown action, an
+     *                              invalid fixed value or an action list that is not closed, or
+     *                              uses a feature that the Adventure in use lacks
+     * @throws RuntimeException     if binding fails; remaining keys are not bound
      * @since 1.0
      */
     static <C> @NotNull Text<C> of(@Nullable String raw, @NotNull ResolverFactory<C> factory) {
@@ -81,10 +78,9 @@ public sealed interface Text<C> permits TextImpl {
      *
      * @param raw the format string, or null for empty text
      * @return the compiled text with literal fallbacks
-     * @throws TextFormatException      if Adventure rejects a static value, such as a key, a head
-     *                                  name or a click value, or the template uses a feature that
-     *                                  the Adventure in use lacks
-     * @throws IllegalArgumentException if Adventure rejects another action value
+     * @throws TextFormatException if the template has a mistake, such as an unknown action, an
+     *                             invalid fixed value or an action list that is not closed, or
+     *                             uses a feature that the Adventure in use lacks
      * @since 1.0
      */
     static @NotNull Text<Void> cacheableOf(@Nullable String raw) {
@@ -102,12 +98,11 @@ public sealed interface Text<C> permits TextImpl {
      * @param factory the factory used only during this call
      * @param <C>     the render context type
      * @return the compiled text with bound handlers and an optional result cache
-     * @throws NullPointerException     if factory is null
-     * @throws TextFormatException      if Adventure rejects a static value, such as a key, a head
-     *                                  name or a click value, or the template uses a feature that
-     *                                  the Adventure in use lacks
-     * @throws IllegalArgumentException if Adventure rejects another action value
-     * @throws RuntimeException         if binding fails; remaining keys are not bound
+     * @throws NullPointerException if factory is null
+     * @throws TextFormatException  if the template has a mistake, such as an unknown action, an
+     *                              invalid fixed value or an action list that is not closed, or
+     *                              uses a feature that the Adventure in use lacks
+     * @throws RuntimeException     if binding fails; remaining keys are not bound
      * @since 1.0
      */
     static <C> @NotNull Text<C> cacheableOf(@Nullable String raw, @NotNull ResolverFactory<C> factory) {
@@ -161,7 +156,7 @@ public sealed interface Text<C> permits TextImpl {
      * @throws IllegalArgumentException if the pattern has no group
      * @throws TextFormatException      if the component holds something no format string shows,
      *                                  as {@link #format(Component, Pattern)} tells
-     * @throws RuntimeException         if binding fails; remaining keys are not bound
+     * @throws RuntimeException     if binding fails; remaining keys are not bound
      * @since 1.0
      */
     static <C> @NotNull Text<C> of(@NotNull Component component, @NotNull Pattern placeholders,

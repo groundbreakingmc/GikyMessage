@@ -33,9 +33,11 @@ public final class TextFormatException extends IllegalArgumentException {
     private static final int EXCERPT_LENGTH = 100;
     private static final int EXCERPT_BEFORE = 40;
 
+    /** What is wrong, without the template. */
     private final String reason;
-    // Set by the compiler before the exception leaves it.
+    /** The template of the mistake, or null; set by the compiler before the exception leaves it. */
     private String template;
+    /** The index of the mistake in the template, or -1. */
     private int index;
 
     TextFormatException(String reason, int index) {

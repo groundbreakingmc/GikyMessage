@@ -73,6 +73,20 @@ class FormatErrorTest extends TextTestBase {
     }
 
     @Test
+    void elseGoesRightAfterAConditionAndTakesNone() {
+        for (final String template : new String[]{"[B](else)", "[A](if:{x}) [B](else)",
+                "[A](if:{x})[B](else)[C](else)", "[A](if:{x})[B](else)[C](else-if:{y})"}) {
+            final TextFormatException mistake = mistake(template);
+            assertTrue(mistake.reason().contains("goes right after a segment with if"), template);
+            assertEquals(template.lastIndexOf("else"), mistake.index(), template);
+        }
+        assertTrue(failure("[A](if:{x})[B](else:{y})").contains("write else-if:"));
+        assertTrue(failure("[A](if:{x})[B](else, unless:{y})").contains("takes no condition"));
+        assertTrue(failure("[A](if:{x})[B](else, if:{y})").contains("both else and if"));
+        assertEquals("B", plain(bound("[A](unless:{x})[B](else)").render(values("x", "1"))));
+    }
+
+    @Test
     void theMessageShowsWhereTheMistakeIs() {
         final TextFormatException mistake = mistake("&7Welcome to [&lSkyCraft](gradient:#55ffff-#5555ff)!");
         assertEquals(26, mistake.index());

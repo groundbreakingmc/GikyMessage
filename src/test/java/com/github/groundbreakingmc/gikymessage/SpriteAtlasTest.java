@@ -28,6 +28,11 @@ class SpriteAtlasTest extends TextTestBase {
     void anAtlasGoesWithASprite() {
         assertThrows(TextFormatException.class, () -> Text.of("[x](atlas:gui)"));
         assertThrows(TextFormatException.class, () -> Text.of("[x](head:Steve, atlas:gui)"));
+    }
+
+    @Test
+    void invalidKeysAreErrors() {
+        assertThrows(TextFormatException.class, () -> Text.of("[x](sprite:Not A Key)"));
         assertThrows(TextFormatException.class, () -> Text.of("[x](sprite:block/stone, atlas:Not A Key)"));
     }
 }

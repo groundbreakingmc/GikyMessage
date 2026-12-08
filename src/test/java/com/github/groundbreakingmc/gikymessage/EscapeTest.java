@@ -1,7 +1,6 @@
 package com.github.groundbreakingmc.gikymessage;
 
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.event.ClickEvent;
 import org.junit.jupiter.api.Test;
 
@@ -13,17 +12,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  * values alike; any other backslash is shown.
  */
 class EscapeTest extends TextTestBase {
-
-    private static String plain(Component component) {
-        final StringBuilder builder = new StringBuilder();
-        append(builder, component);
-        return builder.toString();
-    }
-
-    private static void append(StringBuilder builder, Component component) {
-        if (component instanceof TextComponent text) builder.append(text.content());
-        for (final Component child : component.children()) append(builder, child);
-    }
 
     private static void assertCopies(String expected, String template) {
         assertEquals(ClickEvent.copyToClipboard(expected), Text.of(template).render().clickEvent(), template);

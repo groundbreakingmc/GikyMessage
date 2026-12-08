@@ -8,7 +8,6 @@ import net.kyori.adventure.text.format.Style;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -16,10 +15,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TextLangTest extends TextTestBase {
-
-    private static TestValues values(Map<String, String> values) {
-        return (key, value) -> value.text(values.get(key));
-    }
 
     @Test
     void segmentTextBecomesTheFallback() {
@@ -56,7 +51,7 @@ class TextLangTest extends TextTestBase {
 
     @Test
     void followingTextStaysOrdinaryText() {
-        final Component rendered = bound("[VIP](lang:myserver.vip) {name}").render(values(Map.of("name", "Steve")));
+        final Component rendered = bound("[VIP](lang:myserver.vip) {name}").render(values("name", "Steve"));
         assertEquals(Component.text()
                         .append(Component.translatable("myserver.vip", "VIP"))
                         .append(Component.text(" Steve"))
@@ -68,16 +63,16 @@ class TextLangTest extends TextTestBase {
     void placeholdersInTheKeyAndTheFallbackAreResolvedPerRender() {
         final Text<TestValues> text = bound("[{rank}](lang:myserver.rank.{rank})");
         assertEquals(List.of("rank"), text.keys());
-        assertEquals(Component.translatable("myserver.rank.vip", "vip"), text.render(values(Map.of("rank", "vip"))));
-        assertEquals(Component.translatable("myserver.rank.admin", "admin"), text.render(values(Map.of("rank", "admin"))));
+        assertEquals(Component.translatable("myserver.rank.vip", "vip"), text.render(values("rank", "vip")));
+        assertEquals(Component.translatable("myserver.rank.admin", "admin"), text.render(values("rank", "admin")));
 
         final Text<TestValues> level = bound("[Level {level}](lang:myserver.level)");
-        assertEquals(Component.translatable("myserver.level", "Level 5"), level.render(values(Map.of("level", "5"))));
+        assertEquals(Component.translatable("myserver.level", "Level 5"), level.render(values("level", "5")));
     }
 
     @Test
     void emptyKeyLeavesTheSegmentAsOrdinaryText() {
-        final TestValues values = values(Map.of("name", "Steve", "key", ""));
+        final TestValues values = values("name", "Steve", "key", "");
         assertEquals(bound("[{name}]()").render(values), bound("[{name}](lang:{key})").render(values));
         assertThrows(TextFormatException.class, () -> Text.of("[VIP](lang:\"\")"));
     }
@@ -103,7 +98,7 @@ class TextLangTest extends TextTestBase {
         assertSame(constant.render(), constant.render());
 
         final BoundText<TestValues> binding = bound("[{rank}](lang:myserver.rank.{rank})")
-                .bind(values(Map.of("rank", "vip")));
+                .bind(values("rank", "vip"));
         assertSame(binding.render(), binding.render());
     }
 

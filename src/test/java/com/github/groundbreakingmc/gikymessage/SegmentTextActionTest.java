@@ -2,11 +2,8 @@ package com.github.groundbreakingmc.gikymessage;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.ObjectComponent;
-import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.event.ClickEvent;
 import org.junit.jupiter.api.Test;
-
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -15,10 +12,6 @@ import static org.junit.jupiter.api.Assertions.*;
  * without a value checks the placeholders in it.
  */
 class SegmentTextActionTest extends TextTestBase {
-
-    private static TestValues values(Map<String, String> values) {
-        return (key, out) -> out.text(values.getOrDefault(key, ""));
-    }
 
     @Test
     void clickActionsTakeTheTextWithoutCodes() {
@@ -34,20 +27,20 @@ class SegmentTextActionTest extends TextTestBase {
 
     @Test
     void placeholdersInTheTextAreRead() {
-        final Component rendered = bound("[&b{player}](suggest)").render(values(Map.of("player", "Steve")));
+        final Component rendered = bound("[&b{player}](suggest)").render(values("player", "Steve"));
         assertEquals(ClickEvent.suggestCommand("Steve"), rendered.clickEvent());
     }
 
     @Test
     void headTakesTheNameInTheText() {
         assertInstanceOf(ObjectComponent.class, Text.of("[Steve](head)").render());
-        assertInstanceOf(ObjectComponent.class, bound("[{player}](head)").render(values(Map.of("player", "Steve"))));
+        assertInstanceOf(ObjectComponent.class, bound("[{player}](head)").render(values("player", "Steve")));
     }
 
     @Test
     void insertTakesTheTextAndItsPlaceholders() {
         assertEquals("120 64 -35", Text.of("[&f120 64 -35](insert)").render().insertion());
-        final TestValues coords = values(Map.of("coords", "1 2 3"));
+        final TestValues coords = values("coords", "1 2 3");
         assertEquals("1 2 3", bound("[{coords}](insert)").render(coords).insertion());
         assertEquals("/tp 1 2 3", bound("[x](insert:/tp {coords}, run:/a)").render(coords).insertion());
     }
@@ -60,12 +53,12 @@ class SegmentTextActionTest extends TextTestBase {
     @Test
     void ifAloneNeedsEveryPlaceholderInTheSegment() {
         final Text<TestValues> tag = bound("[&8[&6{clan}&8] ](if)&f{player}");
-        assertEquals("[Knights] Steve", plain(tag.render(values(Map.of("clan", "Knights", "player", "Steve")))));
-        assertEquals("Steve", plain(tag.render(values(Map.of("player", "Steve")))));
+        assertEquals("[Knights] Steve", plain(tag.render(values("clan", "Knights", "player", "Steve"))));
+        assertEquals("Steve", plain(tag.render(values("clan", "", "player", "Steve"))));
 
         final Text<TestValues> both = bound("[{a}/{b}](if)");
-        assertEquals("1/2", plain(both.render(values(Map.of("a", "1", "b", "2")))));
-        assertEquals("", plain(both.render(values(Map.of("a", "1")))));
+        assertEquals("1/2", plain(both.render(values("a", "1", "b", "2"))));
+        assertEquals("", plain(both.render(values("a", "1", "b", ""))));
 
         assertThrows(TextFormatException.class, () -> Text.of("[VIP](if)"));
     }
@@ -73,23 +66,12 @@ class SegmentTextActionTest extends TextTestBase {
     @Test
     void ifAloneChecksThePlaceholdersOfItsBranchOrSegment() {
         final Text<TestValues> clan = bound("[&6{clan}|&7no clan](if)");
-        assertEquals("Knights", plain(clan.render(values(Map.of("clan", "Knights")))));
-        assertEquals("no clan", plain(clan.render(values(Map.of()))));
+        assertEquals("Knights", plain(clan.render(values("clan", "Knights"))));
+        assertEquals("no clan", plain(clan.render(values("clan", ""))));
 
         final Text<TestValues> first = bound("[{a}](if)[{b}](else-if)[none](else)");
-        assertEquals("1", plain(first.render(values(Map.of("a", "1", "b", "2")))));
-        assertEquals("2", plain(first.render(values(Map.of("b", "2")))));
-        assertEquals("none", plain(first.render(values(Map.of()))));
-    }
-
-    private static String plain(Component component) {
-        final StringBuilder builder = new StringBuilder();
-        append(builder, component);
-        return builder.toString();
-    }
-
-    private static void append(StringBuilder builder, Component component) {
-        if (component instanceof TextComponent text) builder.append(text.content());
-        for (final Component child : component.children()) append(builder, child);
+        assertEquals("1", plain(first.render(values("a", "1", "b", "2"))));
+        assertEquals("2", plain(first.render(values("a", "", "b", "2"))));
+        assertEquals("none", plain(first.render(values("a", "", "b", ""))));
     }
 }

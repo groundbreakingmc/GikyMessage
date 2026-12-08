@@ -53,25 +53,4 @@ class LiteralBracketTest extends TextTestBase {
         assertEquals("y] B", plain(text.render((key, out) -> out.text(""))));
     }
 
-    private static String plain(Component component) {
-        final StringBuilder builder = new StringBuilder();
-        append(builder, component);
-        return builder.toString();
-    }
-
-    private static void append(StringBuilder builder, Component component) {
-        if (component instanceof net.kyori.adventure.text.TextComponent text) builder.append(text.content());
-        for (final Component child : component.children()) append(builder, child);
-    }
-
-    private static Component find(Component component, String content) {
-        if (component instanceof net.kyori.adventure.text.TextComponent text && text.content().equals(content)) {
-            return component;
-        }
-        for (final Component child : component.children()) {
-            final Component found = find(child, content);
-            if (found != null) return found;
-        }
-        return null;
-    }
 }

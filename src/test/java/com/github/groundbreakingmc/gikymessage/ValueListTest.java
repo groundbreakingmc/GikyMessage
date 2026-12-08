@@ -1,7 +1,6 @@
 package com.github.groundbreakingmc.gikymessage;
 
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.TextComponent;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -14,14 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class ValueListTest extends TextTestBase {
 
     private static String shown(String template, String group) {
-        final StringBuilder builder = new StringBuilder();
-        append(builder, bound(template).render((key, out) -> out.text(group)));
-        return builder.toString();
-    }
-
-    private static void append(StringBuilder builder, Component component) {
-        if (component instanceof TextComponent text) builder.append(text.content());
-        for (final Component child : component.children()) append(builder, child);
+        return plain(bound(template).render((key, out) -> out.text(group)));
     }
 
     @Test

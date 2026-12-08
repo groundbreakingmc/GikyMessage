@@ -8,9 +8,7 @@ import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.junit.jupiter.api.Test;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -19,29 +17,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ConditionalSegmentTest extends TextTestBase {
-
-    /** Reports strings as text, longs as numbers and components as they are; anything else is absent. */
-    private static TestValues values(Object... pairs) {
-        final Map<String, Object> values = new HashMap<>();
-        for (int index = 0; index < pairs.length; index += 2) values.put((String) pairs[index], pairs[index + 1]);
-        return (key, value) -> {
-            final Object current = values.get(key);
-            if (current instanceof String text) value.text(text);
-            else if (current instanceof Long number) value.number(number);
-            else if (current instanceof Component component) value.component(component);
-        };
-    }
-
-    private static String plain(Component component) {
-        final StringBuilder builder = new StringBuilder();
-        append(builder, component);
-        return builder.toString();
-    }
-
-    private static void append(StringBuilder builder, Component component) {
-        if (component instanceof TextComponent text) builder.append(text.content());
-        for (final Component child : component.children()) append(builder, child);
-    }
 
     @Test
     void ifShowsTheSegmentOnlyWhileTheValueHasText() {
@@ -329,16 +304,6 @@ class ConditionalSegmentTest extends TextTestBase {
         if (component instanceof TextComponent text && text.content().equals(content)) return color;
         for (final Component child : component.children()) {
             final TextColor found = colorOf(child, content, color);
-            if (found != null) return found;
-        }
-        return null;
-    }
-
-    // The component whose own text is the given one, searched depth first.
-    private static Component find(Component component, String content) {
-        if (component instanceof TextComponent text && text.content().equals(content)) return component;
-        for (final Component child : component.children()) {
-            final Component found = find(child, content);
             if (found != null) return found;
         }
         return null;

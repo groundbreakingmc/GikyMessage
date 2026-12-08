@@ -63,16 +63,6 @@ class TextGradientTest extends TextTestBase {
         for (final Component child : component.children()) walk(child, ownColor, ownShadow, texts, colors, shadows);
     }
 
-    /** The first text node with this text. */
-    private static Component find(Component component, String content) {
-        if (component instanceof TextComponent text && text.content().equals(content)) return component;
-        for (final Component child : component.children()) {
-            final Component found = find(child, content);
-            if (found != null) return found;
-        }
-        return null;
-    }
-
     private static Component render(String template, String value) {
         return bound(template).render((key, out) -> out.text(value));
     }

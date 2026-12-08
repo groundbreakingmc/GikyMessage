@@ -8,7 +8,9 @@ import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -34,57 +36,59 @@ abstract class TextTestBase {
     }
 
 
-    static void assertRenders(Component expected, String input) {
-        assertEquals(
-                MM.serialize(expected),
-                MM.serialize(bound(input).render()),
-                "format: " + input
-        );
+    /**
+     * Asserts that the template renders as {@code expected} when each key that follows gets its
+     * value as a text component; other keys stay as written. Both are compared as MiniMessage.
+     */
+    static void assertRenders(Component expected, String template, String... keysAndValues) {
+        final Map<String, String> values = new HashMap<>();
+        for (int index = 0; index < keysAndValues.length; index += 2) {
+            values.put(keysAndValues[index], keysAndValues[index + 1]);
+        }
+        final Component rendered = bound(template).render((key, value) -> {
+            final String text = values.get(key);
+            value.component(text != null ? Component.text(text) : null);
+        });
+        assertEquals(MM.serialize(expected), MM.serialize(rendered), "format: " + template);
     }
 
-    static void assertRenders(Component expected, String input,
-                              String k0, String v0) {
-        assertEquals(
-                MM.serialize(expected),
-                MM.serialize(bound(input).render((slotKey, slotValue) -> slotValue.component(slotKey.equals(k0) ? Component.text(v0) : null))),
-                "format: " + input
-        );
+    /**
+     * Values for a {@link #bound} text: each key followed by its value. A string is text, a long
+     * a number and a component is used as it is; a key that is not listed stays as written.
+     */
+    static TestValues values(Object... keysAndValues) {
+        final Map<String, Object> values = new HashMap<>();
+        for (int index = 0; index < keysAndValues.length; index += 2) {
+            values.put((String) keysAndValues[index], keysAndValues[index + 1]);
+        }
+        return (key, value) -> {
+            final Object current = values.get(key);
+            if (current instanceof String text) value.text(text);
+            else if (current instanceof Long number) value.number(number);
+            else if (current instanceof Component component) value.component(component);
+        };
     }
 
-    static void assertRenders(Component expected, String input,
-                              String k0, String v0,
-                              String k1, String v1) {
-        assertEquals(
-                MM.serialize(expected),
-                MM.serialize(bound(input).render((slotKey, slotValue) -> slotValue.component(
-                        slotKey.equals(k0) ? Component.text(v0) : slotKey.equals(k1) ? Component.text(v1) : null))),
-                "format: " + input
-        );
+    /** The text of every text component, in reading order, without styles. */
+    static String plain(Component component) {
+        final StringBuilder builder = new StringBuilder();
+        appendPlain(builder, component);
+        return builder.toString();
     }
 
-    static void assertRenders(Component expected, String input,
-                              String k0, String v0,
-                              String k1, String v1,
-                              String k2, String v2) {
-        assertEquals(
-                MM.serialize(expected),
-                MM.serialize(bound(input).render((slotKey, slotValue) -> slotValue.component(
-                        slotKey.equals(k0) ? Component.text(v0) : slotKey.equals(k1) ? Component.text(v1) : slotKey.equals(k2) ? Component.text(v2) : null))),
-                "format: " + input
-        );
+    private static void appendPlain(StringBuilder builder, Component component) {
+        if (component instanceof TextComponent text) builder.append(text.content());
+        for (final Component child : component.children()) appendPlain(builder, child);
     }
 
-    static void assertRenders(Component expected, String input,
-                              String k0, String v0,
-                              String k1, String v1,
-                              String k2, String v2,
-                              String k3, String v3) {
-        assertEquals(
-                MM.serialize(expected),
-                MM.serialize(bound(input).render((slotKey, slotValue) -> slotValue.component(
-                        slotKey.equals(k0) ? Component.text(v0) : slotKey.equals(k1) ? Component.text(v1) : slotKey.equals(k2) ? Component.text(v2) : slotKey.equals(k3) ? Component.text(v3) : null))),
-                "format: " + input
-        );
+    /** The first text component with exactly this content, searched depth first. */
+    static Component find(Component component, String content) {
+        if (component instanceof TextComponent text && text.content().equals(content)) return component;
+        for (final Component child : component.children()) {
+            final Component found = find(child, content);
+            if (found != null) return found;
+        }
+        return null;
     }
 
     /**

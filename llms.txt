@@ -5,8 +5,8 @@
 > file is a complete reference for AI assistants: the syntax, the rules for writing GikyMessage
 > strings, and the rules for converting MiniMessage and legacy `&`/`§` strings to GikyMessage.
 
-Applies to GikyMessage 1.0.0-rc.2. Every GikyMessage example in this file was compiled and rendered
-with that version. Documentation for people:
+Applies to GikyMessage 1.0.0. Every GikyMessage example in this file was compiled and rendered with
+that version. Documentation for people:
 https://github.com/groundbreakingmc/GikyMessage/tree/main/wiki
 
 ## Rules for the assistant
@@ -30,7 +30,8 @@ https://github.com/groundbreakingmc/GikyMessage/tree/main/wiki
 7. Prefer the simplest form: `&` codes for colors, `[...](...)` only where an action, a condition
    or a scope `[...]()` is needed. Use the short forms where they fit: `(copy)`, `(if)`,
    `if:{group}==owner|admin`.
-8. Check the result against the checklist at the end of this file before answering.
+8. Check the result against the pitfalls of section 13 and the checklist at the end of this file
+   before answering.
 
 ## 1. Codes
 
@@ -109,14 +110,15 @@ The names are the ones `style:` accepts, in any case. `grey` and `dark_grey` are
 - A segment inherits the style from outside: in `&c[&lWarning:]() restart` the word "Warning:" is
   red and bold, "restart" is red.
 - Text in brackets directly before `(` is read as a segment: `[see](here)` fails to load, `here`
-  being an unknown action. To show such text, escape the brackets: `\[see\](here)`. An action list
-  without its `)` is a load error.
+  being an unknown action. To show such text, escape the brackets or the parenthesis:
+  `\[see\](here)` or `[see]\(here)`. An action list without its `)` is a load error.
 - Segments nest. An inner segment's click and hover win for its own text:
   `[&7Click [&ehere](run:/spawn) &7now](show:&7Tip)`.
 - A segment's `style:` sets only what its own text leaves unset. Codes inside the segment, nested
   segments and formatted parts that placeholders insert keep their look:
-  `&a[&bText](style:red)` stays aqua. The look from codes before the segment is replaced:
-  `&7[{message}](style:gold)` is gold. A color code or `&r` inside the segment ends only codes:
+  `&a[&bText](style:red)` stays aqua. What the style names replaces the look from codes before the
+  segment: `&7[{message}](style:gold)` is gold, and `&o[{message}](style:gold)` is gold and still
+  italic. A color code or `&r` inside the segment ends only codes:
   in `&l[&6VIP &f{player}](style:bold)` the name is white and bold.
 - `force-style:` overrides everything inside the segment, nested segments and placeholder parts
   included: `[&bText](force-style:red)` is red.
@@ -148,7 +150,8 @@ The names are the ones `style:` accepts, in any case. `grey` and `dark_grey` are
 - Every action value, quoted or not, takes the escapes of section 6: `\{` `\}` give a brace that
   is not a placeholder (`run:/tellraw @a \{"text":"hi"}`), `\\` gives `\`, `\n` a line break, and
   `\[` `\]` `\|` `\&` `\#` `\$` work as in text. `\,` `\(` `\)` `\"` `\'` give that sign, which then
-  doesn't end the value, isn't paired and doesn't open or close quotes: `run:/say a\, b`. Any other
+  doesn't end the value, isn't paired and doesn't open or close quotes: `run:/say a\, b`. `\=` `\!`
+  `\<` `\>` give that sign, which a condition then reads as text: `if:{answer}==a\=b`. Any other
   backslash stays as written: `run:/say C:\Users`.
 - `\n` is a line break in `run`, `suggest`, `copy` and every other value; write `\\n` for the two
   characters `\n`, as in the JSON of `/tellraw`: `run:/tellraw @a \{"text":"a\\nb"}`. Escape the
@@ -247,7 +250,10 @@ Rules:
   of `if`, `else-if` and `else`. `else-if` may have `unless` too (both must hold); `else` takes no
   value and no `unless`. `else-if` without a value checks the placeholders of its own segment. A
   segment with `[A|B]` branches already has its otherwise, so `else-if` and `else` can't follow it.
-- A condition without placeholders is decided when the message is loaded.
+- Every part of a condition reads a placeholder; a condition that never changes is a load error.
+  `if:vip`, `if:3<10` and the part `admin` of `if:{group}==vip || admin` read none: write
+  `if:{group}==vip|admin`. `if:Clan {clan}` checks text besides its placeholder, so it always holds:
+  write `if:{clan}`.
 - Keep the spaces that belong to an optional part inside its brackets.
 
 ## 5. Transforms
@@ -267,6 +273,7 @@ An unknown step, and `max:` with anything but a number above zero, is a load err
 ## 6. Escapes
 
 - `\[` `\]` → `[` `]`, needed only where the brackets would make a segment, before `(`
+- `\(` `\)` → `(` `)`; a `\(` right after `]` keeps the brackets text: `[see]\(here)`
 - `\{` `\}` → `{` `}`
 - `\\` → `\`
 - `\n` → line break
@@ -276,7 +283,8 @@ An unknown step, and `max:` with anything but a number above zero, is a load err
 - Any other backslash stays as written: `a\qb` shows `a\qb`.
 - `<` and `>` are plain text.
 - The same escapes work in every action value, quoted or not, together with `\,` `\(` `\)` `\"` `\'`
-  for the signs of an action list (section 3.1).
+  for the signs of an action list and `\=` `\!` `\<` `\>` for the signs of a condition
+  (section 3.1). In `show:`, the tooltip text, `=` `!` `<` `>` mean nothing and need no backslash.
 
 ## 7. Converting from MiniMessage
 
@@ -470,8 +478,10 @@ player.sendMessage(join.render(player));
 
 A compiled `Text` can be kept and shared between threads. `Text.of` throws `TextFormatException` for
 a message with a mistake: an unknown or repeated action, an invalid fixed value such as `url:` with
-an invalid address, a condition with more than two `|` branches, or `else-if` and `else` out of
-place.
+an invalid address, a condition that never changes, a condition with more than two `|` branches, or
+`else-if` and `else` out of place. Its message names the mistake and shows the message around it
+with `^` under the place (section 13); `reason()` gives the mistake alone, for one line of chat, and
+`index()` its place in the message.
 
 ## 12. Version requirements
 
@@ -483,6 +493,46 @@ place.
 
 On an older Adventure, a message that uses these features fails to load with a
 `TextFormatException`.
+
+## 13. Pitfalls
+
+These load without an error and show something else:
+
+- `R&D team` shows "R team": `&D` is a color code. Write `R\&D team`.
+- `Ticket #123456` and `Price: $100000` lose the number: `#123456` is a color code and `$100000` a
+  shadow code. Write `\#123456` and `\$100000`.
+- `&l&6Title` is not bold: a color code ends decorations. Write `&6&lTitle`.
+- `[&7{kills} | {deaths}](if)` shows only the kills: in a segment with `if` or `unless`, `|` splits
+  two branches, and `if` without a value checks the placeholders of the first. Write `\|` for a `|`
+  that is text: `[&7{kills} \| {deaths}](if)`.
+- `[x](show:Sad :))` shows the tooltip "Sad :" and a `)` after the text: the first `)` closes the
+  action list. Quote the value: `show:"Sad :)"`.
+- `[{clan} ](if:{clan})` shows "{clan} " when the plugin has no key `clan`: an unknown key renders as
+  `{key}` and counts as text. Use the plugin's keys exactly.
+- An unquoted YAML message can load empty or cut short (rule 4).
+
+These fail to load:
+
+- `[see](here)`: brackets right before `(` make a segment, and `here` is no action. Write
+  `\[see\](here)` or `[see]\(here)`.
+- `[x](show:Hello, world)`: a comma ends the value, and `world` is no action. Write
+  `show:"Hello, world"`.
+- `[x](if:{group}=vip)`: write `==`.
+- `[x](if:{group}==vip || admin)` and `[x](if:Clan {clan})`: a condition that never changes
+  (section 4). Write `if:{group}==vip|admin` and `if:{clan}`.
+- `[A|B|C](if:{x})`: a segment has two branches. Write a chain with `else-if` and `else`.
+- `[A](if:{x}) [B](else)`: nothing but codes may stand between the segments of a chain.
+
+A load error names the mistake on its first line; the next two show the message around it, with `^`
+under the place:
+
+```text
+Unknown action: gradient
+	&7Welcome to [&lSkyCraft](gradient:#55ffff-#5555ff)!
+	                          ^
+```
+
+When the user shows such an error, fix the place the caret points at and keep the rest as it is.
 
 ## Checklist
 
@@ -497,7 +547,8 @@ On an older Adventure, a message that uses these features fails to load with a
   literal `\n` (two characters) `\\n`.
 - A segment with `|` branches has exactly two; more cases are a chain of `if`, `else-if` and
   `else` segments with nothing but codes between them, and no segment has two `if` or two
-  `unless`.
+  `unless`. A `|` meant as text in a segment with `if` or `unless` is written `\|`.
+- Every part of a condition reads a placeholder.
 - Every action name is one of section 3.2, each action is given once, and a segment has at most one
   click action.
 - Gradients have at least two colors joined by `-`, with no spaces around it.

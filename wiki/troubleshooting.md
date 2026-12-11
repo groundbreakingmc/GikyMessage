@@ -171,7 +171,16 @@ out as `Hi`. YAML reports neither.
 
 ### The plugin reports `TextFormatException`
 
-GikyMessage refuses to load a message with a mistake in it, and the error says what it is:
+GikyMessage refuses to load a message with a mistake in it. The error names the mistake on its
+first line, and the two lines under it show the message around it with `^` under the place:
+
+```text
+Unknown action: gradient
+	&7Welcome to [&lSkyCraft](gradient:#55ffff-#5555ff)!
+	                          ^
+```
+
+What the first line means:
 
 | Message contains | Meaning |
 |---|---|
@@ -187,6 +196,7 @@ GikyMessage refuses to load a message with a mistake in it, and the error says w
 | `else action takes no` | `else` has a value or `unless`; write `else-if:…` instead |
 | `has no branches of its own` | A segment with `else-if` has a `\|`; write `\\|` for one that is text |
 | `The if action without a value` | `if` or `else-if` alone stands in a segment without placeholders |
+| `never changes`, `always holds` | A part of a condition reads no placeholder, such as `if:vip` or `admin` in `if:{group}==vip \|\| admin` (write `{group}==vip\|admin`), or has text next to its placeholder: `if:Clan {clan}` |
 | `action list of a segment is not closed`, `closing quote` | A `)` or a quote is missing, or text follows a closing quote |
 | `Invalid click value` | A fixed link or page number isn't valid, for example `url:example com` or `page:0` |
 | `Invalid head` | A fixed value of `head:` or `flat-head:` names no head, such as `head:Steve Jobs` |

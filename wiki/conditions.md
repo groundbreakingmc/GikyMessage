@@ -44,6 +44,11 @@ the placeholder twice:
 The second line is shown only when both `{city}` and `{country}` are set. A segment without
 placeholders has nothing to check, so `[VIP](if)` is an error.
 
+> [!WARNING]
+> In a segment with `if`, `|` splits the text into two [branches](#otherwise-), and `if` alone
+> checks only the first one: `[&7{kills} | {deaths}](if)` shows just the kills. Write `\|` for a
+> `|` that is text: `[&7{kills} \| {deaths}](if)`.
+
 ## Compare: `==` and `!=`
 
 A condition can compare two values, or a value with fixed text:
@@ -170,8 +175,10 @@ A segment has at most one `if` and one `unless`: `[…](if:{a}, if:{b})` is an e
 
 - In a segment without a condition, `|` is ordinary text. In a segment with one, write `\|` for a
   `|` that shouldn't split it, and in a segment with `else-if` for every `|`.
-- A condition without placeholders is decided when the message loads: `[x](if:yes)` is always shown,
-  and `[x](if:a==b)` never is.
+- Every part of a condition reads a placeholder, or the message doesn't load: `[x](if:yes)` and
+  `[x](if:a==b)` would never change. A frequent slip is `if:{group}==vip || admin`, where `admin`
+  alone reads nothing; write `if:{group}==vip|admin`. Text next to a placeholder, as in
+  `if:Clan {clan}`, is an error too, since that text always makes the condition hold.
 - A placeholder that the plugin doesn't know stays `{name}`, which is text, so `if:{unknown}` always
   holds.
 - Operators are read from the message, never from values: a value like `x || y` is just text.

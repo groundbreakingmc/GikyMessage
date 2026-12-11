@@ -17,6 +17,7 @@ Where a character would do its job, put a backslash in front to show it as text:
 | You write | You get |
 |---|---|
 | `\[` and `\]` | `[` and `]` where they would make a segment, as in `\[1\](see the rules)` |
+| `\(` and `\)` | `(` and `)`; right after `]`, `\(` keeps the brackets text too: `[1]\(see the rules)` |
 | `\{` and `\}` | `{` and `}` |
 | `\\|` | `\|` inside a segment with a [condition](conditions.md#otherwise-), where `\|` alone would split it |
 | `\\` | `\` |
@@ -39,7 +40,8 @@ The same escapes work in action values, see [below](#inside-actions).
 
 - Brackets are text unless `(` follows the `]`: `[VIP]`, `:-[` and `a ] b` show as written. Text in
   brackets right before `(` reads as a segment: `[1](see the rules)` stops the message from loading
-  with an error about the unknown action `see the rules`. Write `\[1\](see the rules)`.
+  with an error about the unknown action `see the rules`. Write `\[1\](see the rules)` or
+  `[1]\(see the rules)`.
 - `{` without a matching `}` is ordinary text.
 - `&`, `#` and `$` followed by something that isn't a code stay as they are: `Tom & Jerry`, `#1`,
   `$5`.
@@ -51,7 +53,8 @@ The same escapes work in action values, see [below](#inside-actions).
 [Action](segments.md) values take the same escapes as text, with or without quotes: `\{` is a brace
 rather than a placeholder, `\\` a backslash and `\n` a line break. A backslash also turns the signs
 that the action list reads into part of the value: `\,`, `\(`, `\)`, `\"` and `\'` don't end the
-value or the list, aren't paired and don't open quotes.
+value or the list, aren't paired and don't open quotes. In a [condition](conditions.md), `\=`, `\!`,
+`\<` and `\>` are text rather than a comparison: `if:{answer}==a\=b`.
 
 ```text
 [&e[Hi]](run:/tellraw @a \{"text":"Hi"})

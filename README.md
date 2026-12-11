@@ -38,6 +38,8 @@ sale: '[&lSALE](style:#ff5555-#ffaa00) &7— &f30% off everything until Sunday!'
 - **Fast.** A template is parsed once, when your plugin loads. Sending a message only fills in the
   values, and a [binding](wiki/java-api.md#the-same-player-again-and-again-bind) skips even that
   work while nothing has changed.
+- **Mistakes are loud.** A misspelled action, an invalid value or a condition that could never change
+  stops the message from loading, and the error points at the place, before any player sees it.
 - **Plain Adventure.** The result is an ordinary Adventure `Component`, so it works on Paper,
   Velocity and [any other platform](https://docs.papermc.io/adventure/platform/) that uses
   Adventure.

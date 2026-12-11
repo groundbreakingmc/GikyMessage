@@ -213,7 +213,8 @@ line rendered for each player. For one context rendered repeatedly, a binding is
 
 ## Checking configs with `keys()`
 
-`keys()` lists the placeholder names of a template, in order. Use it to warn about typos when the
+`keys()` lists the placeholder names of a template, in the order the template names them: the order
+in which handlers are bound and called. Use it to warn about typos when the
 plugin loads, instead of letting players find `{plyer}` in chat:
 
 ```java
@@ -266,9 +267,11 @@ string: `Text.format` throws `TextFormatException` for them.
 
 **While compiling**, `Text.of` throws `TextFormatException` when a message has a mistake: an
 unknown or repeated action, an invalid fixed value such as a link, a color or a head, a condition
-with more than two branches or an `else` out of place, or a feature the server's Adventure
-doesn't have ([the full list](troubleshooting.md#the-plugin-reports-textformatexception)). The
-message names the problem. Catch it when loading, so that one broken line doesn't stop the whole plugin:
+that never changes or has more than two branches, an `else` out of place, or a feature the server's
+Adventure doesn't have ([the full list](troubleshooting.md#the-plugin-reports-textformatexception)).
+`getMessage()` names the problem and shows the message around it, with `^` under the place, on two
+more lines; `reason()` gives the problem alone, for one line of chat, and `index()` its position in
+the message. Catch it when loading, so that one broken line doesn't stop the whole plugin:
 
 ```java
 Text<Player> load(ConfigurationSection config, String path) {

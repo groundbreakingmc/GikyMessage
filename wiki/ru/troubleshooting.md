@@ -170,7 +170,16 @@ YAML читает как [якорь](https://yaml.org/spec/1.2.2/#3222-anchors-
 
 ### Плагин пишет `TextFormatException`
 
-GikyMessage отказывается загружать сообщение с ошибкой, и в тексте ошибки написано, в чём она:
+GikyMessage отказывается загружать сообщение с ошибкой. Первая строка ошибки называет её, а две
+строки под ней показывают сообщение вокруг ошибки со знаком `^` под её местом:
+
+```text
+Unknown action: gradient
+	&7Welcome to [&lSkyCraft](gradient:#55ffff-#5555ff)!
+	                          ^
+```
+
+Что значит первая строка:
 
 | В тексте ошибки | Значит |
 |---|---|
@@ -186,6 +195,7 @@ GikyMessage отказывается загружать сообщение с о
 | `else action takes no` | У `else` есть значение или `unless`; пишите `else-if:…` |
 | `has no branches of its own` | В сегменте с `else-if` есть `\|`; если это текст, пишите `\\|` |
 | `The if action without a value` | `if` или `else-if` без значения стоит в сегменте без плейсхолдеров |
+| `never changes`, `always holds` | Часть условия не читает плейсхолдер, как `if:vip` или `admin` в `if:{group}==vip \|\| admin` (пишите `{group}==vip\|admin`), или рядом с плейсхолдером есть текст: `if:Клан {clan}` |
 | `action list of a segment is not closed`, `closing quote` | Не хватает `)` или кавычки, или после закрывающей кавычки есть текст |
 | `Invalid click value` | Неверная постоянная ссылка или номер страницы, например `url:example com` или `page:0` |
 | `Invalid head` | Постоянное значение `head:` или `flat-head:` не называет голову, как `head:Steve Jobs` |

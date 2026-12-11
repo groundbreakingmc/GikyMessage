@@ -37,7 +37,7 @@ sale: '[&lSALE](style:#ff5555-#ffaa00) &7— &f30% off everything until Sunday!'
   `&kTroll`, or a chat message that contains `[click](run:/op me)`, can't change your formatting.
 - **Fast.** A template is parsed once, when your plugin loads. Sending a message only fills in the
   values, and a [binding](wiki/java-api.md#the-same-player-again-and-again-bind) skips even that
-  work while nothing has changed.
+  work while nothing has changed. [The numbers](#performance).
 - **Mistakes are loud.** A misspelled action, an invalid value or a condition that could never change
   stops the message from loading, and the error points at the place, before any player sees it.
 - **Plain Adventure.** The result is an ordinary Adventure `Component`, so it works on Paper,
@@ -192,6 +192,40 @@ public final class WelcomePlugin extends JavaPlugin implements Listener {
 
 The [Java API guide](wiki/java-api.md) covers the rest: other value types, formatted prefixes,
 bindings for scoreboards and action bars, threads and errors.
+
+## Performance
+
+The benchmark takes one join message with a button that has a click and a hover, with 1, 3 or 5
+values, in GikyMessage and in [MiniMessage](https://docs.papermc.io/adventure/minimessage/). The
+times are the average for one message on one thread; less is better.
+
+**Compiling** a message, with `Text.of` and `MiniMessage.deserialize`:
+
+| Values | GikyMessage | MiniMessage |
+|---|---|---|
+| 1 | 1.3 µs | 17 µs |
+| 3 | 1.7 µs | 21 µs |
+| 5 | 1.8 µs | 27 µs |
+
+**Rendering** a compiled message with the values of a player. MiniMessage is measured in the two
+ways plugins use it: parsing the message once and putting the values in with `replaceText`, and
+parsing it on every send with the values as placeholders.
+
+| Values | GikyMessage | MiniMessage, `replaceText` | MiniMessage, parsing on every send |
+|---|---|---|---|
+| 1 | 84 ns | 480 ns | 18 µs |
+| 3 | 140 ns | 780 ns | 22 µs |
+| 5 | 190 ns | 1.1 µs | 29 µs |
+
+A render allocates 270–540 bytes in GikyMessage, 3–6.6 KB with `replaceText` and 38–61 KB when the
+message is parsed on every send.
+
+Done right, a plugin compiles its messages only when it starts or reloads, while rendering runs on
+every send: its numbers are the ones a running server feels.
+
+Measured with JMH 1.37 on Temurin 21.0.12 and Adventure 5.2.0, in a virtual machine with 3 cores of
+an AMD Ryzen 9 7950X3D. The benchmark is in [`src/jmh`](src/jmh/java/com/github/groundbreakingmc/gikymessage/benchmark/MessageBenchmark.java): run it
+with `./gradlew jmh`, and add `--args="-prof gc"` to measure memory as well.
 
 ## Documentation
 
